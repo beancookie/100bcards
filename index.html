@@ -100,6 +100,14 @@
         <svg class="binder-sort-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
       </div>
     </div>
+    <div class="binder-search" data-i18n="manual">
+      <input id="binderSearch" type="search" maxlength="80" autocomplete="off" aria-label="搜索姓名" placeholder="搜索姓名">
+      <div class="binder-selects">
+        <select id="binderRegion" aria-label="出生地区"></select>
+        <select id="binderEra" aria-label="出生时代"></select>
+      </div>
+      <p id="binderMatches" role="status" hidden></p>
+    </div>
     <div class="tier-filter" id="tierFilter"></div>
     <div id="binderList" class="binder-list"></div>
     <nav class="pager" id="binderPager" hidden aria-label="翻页"></nav>
