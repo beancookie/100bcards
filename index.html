@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" class="tab-layout">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07070d">
+<meta name="description" content="Open card packs and discover people from across human history.">
+<title>1 in 100 Billion</title>
+
+<link rel="stylesheet" href="./src/styles/game.css">
+<link rel="stylesheet" href="./src/styles/archive.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="dim" id="dim" aria-hidden="true"></div>
+<div class="ur-rays" id="rays" aria-hidden="true"><i></i></div>
+<div class="beat-pulse" id="beat" aria-hidden="true"></div>
+<button type="button" class="trophy-banner" id="trophyBanner" hidden></button>
+<div class="level-splash" id="levelSplash" aria-hidden="true"></div>
+<div class="level-block" id="levelBlock" hidden></div>
+<div class="level-dialog" id="levelDialog" role="dialog" aria-modal="true" aria-label="升级" hidden><div class="lu-panel" id="levelDialogBody"></div></div>
+<div class="frame" id="frame">
+<header class="topbar">
+  <span></span>
+  <nav class="tools" aria-label="游戏菜单">
+    <button class="icon-button" id="soundButton" aria-label="关闭音效" title="关闭音效"></button>
+  </nav>
+</header>
+<main>
+  <section id="homeView" aria-labelledby="gameTitle">
+    <div class="intro">
+      <h1 id="gameTitle"><span class="number">1 in&nbsp;</span>100 Billion</h1>
+      <p class="tagline" id="gameTagline">Draw one of every human who ever lived!</p>
+    </div>
+    <div class="level-row" id="levelRow"><b class="level-num" id="levelNum"></b><button type="button" class="level-info" id="levelInfo" aria-label="抽卡几率">i</button><div class="level-bar" id="levelBar" aria-hidden="true"></div><button type="button" class="level-chest" id="levelChest" aria-label="宝箱"><svg viewBox="0 0 32 30" aria-hidden="true"><defs>
+<linearGradient id="chE" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f3270"/><stop offset=".6" stop-color="#241c47"/><stop offset="1" stop-color="#140f28"/></linearGradient>
+<linearGradient id="chL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a57a8"/><stop offset=".6" stop-color="#3a2d6c"/><stop offset="1" stop-color="#2a2052"/></linearGradient>
+<linearGradient id="chG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".3" stop-color="#f1c75e"/><stop offset=".65" stop-color="#b07a26"/><stop offset="1" stop-color="#f3d27a"/></linearGradient>
+<linearGradient id="chJ" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe1f6"/><stop offset=".4" stop-color="#c08bff"/><stop offset="1" stop-color="#5a2bd8"/></linearGradient>
+<radialGradient id="chH" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9a6" stop-opacity=".9"/><stop offset="1" stop-color="#ffe9a6" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse class="ch-halo" cx="16" cy="16" rx="16" ry="14" fill="url(#chH)"/>
+<ellipse cx="16" cy="27.6" rx="12" ry="1.2" fill="#221b25" opacity=".2"/>
+<path d="M3.500 15h25v8.900a2.600 2.600 0 0 1-2.600 2.600H6.100a2.600 2.600 0 0 1-2.600-2.600z" fill="url(#chE)" stroke="url(#chG)" stroke-width=".9"/>
+<path d="M8.600 15v11.500M23.400 15v11.500" stroke="url(#chG)" stroke-width="1.500"/>
+<path d="M3.500 23.600v.3a2.600 2.600 0 0 0 2.600 2.600h1.600M28.500 23.600v.3a2.600 2.600 0 0 1-2.600 2.600h-1.600" fill="none" stroke="url(#chG)" stroke-width="1.700" stroke-linecap="round"/>
+<g class="ch-lid">
+<path d="M3.500 15v-3.100C3.500 8.600 8.500 6.500 16 6.500s12.500 2.100 12.500 5.400V15z" fill="url(#chL)" stroke="url(#chG)" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M8.600 7.800V15M23.400 7.800V15" stroke="url(#chG)" stroke-width="1.500"/>
+<path d="M5.600 10.600c2.200-1.600 5.200-2.400 8.400-2.500" fill="none" stroke="#ffffff66" stroke-width=".9" stroke-linecap="round"/>
+<path d="M3.200 15h25.600" stroke="url(#chG)" stroke-width="1.700" stroke-linecap="round"/>
+</g>
+<circle cx="16" cy="16.400" r="3.600" fill="url(#chG)"/>
+<path d="M16 13.700l2.100 2.500-2.100 3-2.100-3z" fill="url(#chJ)"/>
+<path d="M16 14.500l.9 1.100-.9.7-.9-.7z" fill="#fff" opacity=".8"/>
+</svg><i class="chest-badge" id="chestBadge" hidden></i></button></div>
+    <div class="stage" id="stage">
+      <canvas id="ribbons" aria-hidden="true"></canvas>
+      <div class="halo" aria-hidden="true"></div>
+      <div class="orbit" aria-hidden="true"><i></i></div><div class="orbit second" aria-hidden="true"><i></i></div>
+      <b class="pile-count" id="pileCount" hidden></b>
+      <div class="pack-shadow"></div>
+      <div class="pack-area">
+        <div class="pack-wrap" id="packWrap">
+          <canvas id="pack3d" aria-hidden="true"></canvas>
+          <button type="button" class="pouch" id="pouch" aria-label="点击开包，或向右拖动封口">
+            <span class="mouth" aria-hidden="true"></span>
+            <i class="hint" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="base-batch" id="baseBatchButton" hidden>连抽</button>
+    <div class="tray-wrap" id="trayWrap" hidden><div class="tray-shell"><div class="tray" id="tray" role="list" aria-label="我的卡包"></div></div></div>
+  </section>
+  <section class="result" id="resultView" hidden aria-label="抽到的人生档案">
+    <div class="result-bar"><button class="back" id="resultBack"><span data-icon="back"></span><span id="resultBackLabel">返回开包</span></button><button type="button" class="base-batch batch-stop" id="batchStopButton" hidden></button><span class="result-progress" id="resultProgress" hidden></span><button class="icon-button favorite" id="favoriteButton" data-icon="heart" aria-label="收藏档案" aria-pressed="false"></button></div>
+    <p class="past-line" id="pastLine" hidden></p>
+    <div class="card-stage" id="cardStage"><div class="pool" aria-hidden="true"><i></i><i></i><i></i></div><div class="aura" aria-hidden="true"></div><div class="card-stack" id="cardStack" aria-hidden="true"></div><article class="card" id="personCard"></article></div>
+    <div class="share-row" id="shareRow" hidden><button type="button" class="share-button" id="shareButton"></button></div>
+    <div class="cta-row"><button class="primary" id="againButton"><span class="lead" data-icon="star"></span><span id="againLabel">下一包</span><span class="again-dots" id="againDots" aria-hidden="true"></span><span class="arrow" data-icon="arrow"></span></button></div>
+  </section>
+  <section class="market" id="marketView" hidden aria-labelledby="marketTitle">
+    <h2 id="marketTitle">市场</h2>
+    <div class="market-free" id="marketFree"></div>
+    <div class="market-bar"><p class="market-timer" id="marketTimer"></p></div>
+    <div class="market-grid" id="marketGrid"></div>
+  </section>
+  <section class="market trophy" id="trophyView" hidden aria-labelledby="trophyTitle">
+    <h2 id="trophyTitle">奖杯<span class="trophy-count" id="trophyCount"></span></h2>
+    <div class="trophy-list" id="trophyList"></div>
+  </section>
+  <section class="binder" id="binderView" hidden aria-labelledby="binderTitle">
+    <h2 id="binderTitle">图鉴</h2><p id="binderCount"></p>
+    <div class="binder-controls">
+      <div class="binder-tabs"><button id="allTab" aria-pressed="true">全部</button><button id="favoritesTab" aria-pressed="false">已收藏</button></div>
+      <div class="binder-sort">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h9M2 12h6"/></svg>
+        <select id="binderSort" aria-label="图鉴排序" title="从高到低排序"></select>
+        <svg class="binder-sort-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
+      </div>
+    </div>
+    <div class="tier-filter" id="tierFilter"></div>
+    <div id="binderList" class="binder-list"></div>
+    <nav class="pager" id="binderPager" hidden aria-label="翻页"></nav>
+  </section>
+</main>
+  <footer id="sharedDock" class="shared-dock">
+    <nav class="home-entries" aria-label="入口">
+      <button type="button" class="entry selected" id="homeButton" aria-current="page"><span class="entry-icon" data-entry="home"></span><span>主页</span></button>
+      <button type="button" class="entry" id="binderButton"><span class="entry-icon" data-entry="binder"></span><span>图鉴</span></button>
+      <button type="button" class="entry" id="trophyButton"><span class="entry-icon" data-entry="trophy"></span><span>奖杯</span></button>
+      <button type="button" class="entry" id="marketButton"><span class="entry-icon" data-entry="market"></span><span>市场</span></button>
+    </nav>
+    <div class="home-foot"><div class="foot-left"><button type="button" class="lang-button" id="langButton" aria-label="语言"></button></div><p class="counter" id="homeCount"></p><div class="foot-right"><button type="button" class="archive-dock-button" id="archiveButton" aria-label="存档管理" aria-haspopup="dialog" aria-controls="dialog" hidden><span data-icon="archive" aria-hidden="true"></span><span>存档</span></button><button type="button" class="lang-button gift-button" id="giftButton" aria-label="礼物"><span class="gift-color-icon" data-entry="gift"></span><span>礼物</span></button></div></div>
+  </footer>
+</div>
+<div class="flash" id="flash" aria-hidden="true"></div>
+<div class="ur-splash" id="urSplash" aria-hidden="true"><i></i><u></u><b>UR</b></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="dialog-head"><h2 id="dialogTitle" tabindex="-1"></h2></div>
+  <div class="dialog-body" id="dialogBody"></div>
+</dialog>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
