@@ -12,11 +12,11 @@ The original *1 in 100 Billion* was created by independent developer 神户小�
 
 | Pack opening | Character profile |
 | :---: | :---: |
-| ![Home: level, basic packs, and pack inventory](docs/screenshots/home.png) | ![Character profile: background, wish, attributes, and talents](docs/screenshots/character.png) |
+| ![Home: level, basic packs, and pack inventory](https://raw.githubusercontent.com/beancookie/100bcards/main/docs/screenshots/home.png) | ![Character profile: background, wish, attributes, and talents](https://raw.githubusercontent.com/beancookie/100bcards/main/docs/screenshots/character.png) |
 
 | Collection | Pack market |
 | :---: | :---: |
-| ![Collection: character cards, rarity filters, and favorites](docs/screenshots/collection.png) | ![Market: free packs and pack shelves](docs/screenshots/market.png) |
+| ![Collection: character cards, rarity filters, and favorites](https://raw.githubusercontent.com/beancookie/100bcards/main/docs/screenshots/collection.png) | ![Market: free packs and pack shelves](https://raw.githubusercontent.com/beancookie/100bcards/main/docs/screenshots/market.png) |
 
 ## Run locally
 
@@ -111,6 +111,7 @@ src/
 android/                Android native project
 ios/                    iOS native project
 assets/                 Fonts, app icon, and splash screens
+docs/                   Screenshots used by the README
 scripts/                Server, build, icon generation, and smoke test scripts
 ```
 

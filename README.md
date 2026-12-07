@@ -12,11 +12,11 @@
 
 | 开包首页 | 人物档案 |
 | :---: | :---: |
-| ![开包首页：等级、基础包与卡包库存](docs/screenshots/home.png) | ![人物档案：人物信息、愿望、属性与天赋](docs/screenshots/character.png) |
+| ![开包首页：等级、基础包与卡包库存](https://raw.githubusercontent.com/beancookie/100bcards/main/docs/screenshots/home.png) | ![人物档案：人物信息、愿望、属性与天赋](https://raw.githubusercontent.com/beancookie/100bcards/main/docs/screenshots/character.png) |
 
 | 图鉴收藏 | 卡包市场 |
 | :---: | :---: |
-| ![图鉴收藏：人物卡片、稀有度筛选与收藏](docs/screenshots/collection.png) | ![卡包市场：免费卡包与各类卡包货架](docs/screenshots/market.png) |
+| ![图鉴收藏：人物卡片、稀有度筛选与收藏](https://raw.githubusercontent.com/beancookie/100bcards/main/docs/screenshots/collection.png) | ![卡包市场：免费卡包与各类卡包货架](https://raw.githubusercontent.com/beancookie/100bcards/main/docs/screenshots/market.png) |
 
 ## 本地运行
 
@@ -115,6 +115,7 @@ src/
 android/                Android 原生工程
 ios/                    iOS 原生工程
 assets/                 字体、应用图标及启动图
+docs/                   README 使用的截图
 scripts/                本地服务器、构建、图标生成及冒烟测试脚本
 ```
 
