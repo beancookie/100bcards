@@ -4,7 +4,7 @@
 
 一个以人类历史为主题的抽卡游戏。
 
-[在线游玩](https://qiyongzheng.github.io/100bcards/)
+[在线游玩](https://beancookie.github.io/100bcards/)
 
 原作为独立开发者神户小德（双双最乖）创作的 *1 in 100 Billion*，原站域名为 `100bcards.com`。原网站已关闭，本项目基于此前保存的游戏代码整理优化，仅保留游戏本体，用于保存游戏并方便社区维护。
 

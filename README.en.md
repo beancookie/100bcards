@@ -4,7 +4,7 @@
 
 A browser card-drawing game about people from across human history.
 
-[Play online](https://qiyongzheng.github.io/100bcards/)
+[Play online](https://beancookie.github.io/100bcards/)
 
 The original *1 in 100 Billion* was created by independent developer 神户小德（双双最乖） and hosted at `100bcards.com`. The original website has closed. This community edition preserves and improves a previously saved copy of the game code, keeping the game itself available for community maintenance.
 
