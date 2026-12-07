@@ -289,6 +289,7 @@ Object.assign(I18N.en.words,{
   "想找到一家过十年我还愿意持有的公司。": "I want to find a company I’d still be happy to own in ten years.",
   "希望孩子们把我留下的股票，用在真正需要的人身上。": "I hope my children use the shares I leave behind to help people who truly need it.",
   "连抽": "Auto-open",
+  "20 级解锁十连抽": "Ten-pull unlocks at level 20",
   "存档管理": "Save data",
   "导出存档": "Export save",
   "导入存档": "Import save",

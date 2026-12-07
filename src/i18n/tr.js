@@ -547,6 +547,7 @@ Object.assign(I18N.tr.words,{
   "想找到一家过十年我还愿意持有的公司。": "On yıl sonra da hisselerini elimde tutmak isteyeceğim bir şirket bulmak istiyorum.",
   "希望孩子们把我留下的股票，用在真正需要的人身上。": "Umarım çocuklarım bıraktığım hisseleri gerçekten ihtiyacı olan insanlara yardım etmek için kullanır.",
   "连抽": "Seri açılış",
+  "20 级解锁十连抽": "10'lu açılış 20. seviyede açılır",
   "存档管理": "Kayıt yönetimi",
   "导出存档": "Kaydı dışa aktar",
   "导入存档": "Kaydı içe aktar",

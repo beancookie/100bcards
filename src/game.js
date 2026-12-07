@@ -4364,7 +4364,7 @@ function updateBatchButton(){
   if(!plan.visible)return;
   // Pass the Chinese source through domI18n so a language change re-translates the hint too.
   domI18n.text(batchButton,plan.enabled?'连抽':
-    plan.reason==='level'?`${BATCH_UNLOCK_LEVEL} 级解锁`:`还差 ${plan.missing} 包`);
+    plan.reason==='level'?`${BATCH_UNLOCK_LEVEL} 级解锁十连抽`:`还差 ${plan.missing} 包`);
 }
 const batchStopButton=byId('batchStopButton');
 let batchOpening=false,batchPack=null,batchName='',batchQueue=[],batchShown=0,batchTimer=0,batchCue=null,batchStopAfter=null;
@@ -5679,11 +5679,11 @@ const ENTRY_ICONS={
 };
 for(const el of document.querySelectorAll('[data-entry]'))domI18n.html(el,ENTRY_ICONS[el.dataset.entry]);
 
-/* ---------- market: the shelf resets on each quarter hour ---------- */
+/* ---------- market: the shelf resets on a short cooldown ---------- */
 const dayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const SHELF_INTERVAL=15*60*1000;
+const SHELF_INTERVAL=30*1000;
 const shelfSlot=now=>Math.floor(now/SHELF_INTERVAL);
-const slotKey=now=>'15m#'+shelfSlot(now);
+const slotKey=now=>'30s#'+shelfSlot(now);
 const SHELF_WEIGHTS=[[30,'normal'],[12,'blue'],[6,'purple'],[2,'gold']];
 const shelfKinds=shelf=>Object.keys(PACK_KINDS).filter(k=>PACK_KINDS[k].shelf===shelf);
 const SHELF_TIER={normal:0,blue:1,purple:2,gold:3};

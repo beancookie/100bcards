@@ -547,6 +547,7 @@ Object.assign(I18N.id.words,{
   "想找到一家过十年我还愿意持有的公司。": "Aku ingin menemukan perusahaan yang sahamnya masih ingin kumiliki sepuluh tahun lagi.",
   "希望孩子们把我留下的股票，用在真正需要的人身上。": "Semoga anak-anakku memakai saham yang kutinggalkan untuk membantu orang yang benar-benar membutuhkan.",
   "连抽": "Buka beruntun",
+  "20 级解锁十连抽": "Buka 10 sekaligus terbuka di level 20",
   "存档管理": "Kelola data simpanan",
   "导出存档": "Ekspor simpanan",
   "导入存档": "Impor simpanan",

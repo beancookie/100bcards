@@ -276,7 +276,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[t
   animation: none;
 }
 
-html.tab-layout #homeView .stage{flex:1 1 auto;min-height:250px;max-height:300px}
+/* The stage takes all the space between the level bar and the pack controls,
+   so the pack is centred in the play area and the controls sit at the bottom. */
+html.tab-layout #homeView .stage{flex:1 1 auto;min-height:250px}
 
 .pack-wrap{height:260px}
 

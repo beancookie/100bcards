@@ -547,6 +547,7 @@ Object.assign(I18N.it.words,{
   "想找到一家过十年我还愿意持有的公司。": "Voglio trovare un’azienda di cui vorrei ancora possedere le azioni tra dieci anni.",
   "希望孩子们把我留下的股票，用在真正需要的人身上。": "Spero che i miei figli usino le azioni che lascio per aiutare chi ne ha davvero bisogno.",
   "连抽": "Apertura in serie",
+  "20 级解锁十连抽": "Apertura x10 sbloccata al livello 20",
   "存档管理": "Gestisci salvataggio",
   "导出存档": "Esporta salvataggio",
   "导入存档": "Importa salvataggio",

@@ -547,6 +547,7 @@ Object.assign(I18N.vi.words,{
   "想找到一家过十年我还愿意持有的公司。": "Tôi muốn tìm một công ty mà mười năm nữa tôi vẫn muốn nắm giữ cổ phiếu.",
   "希望孩子们把我留下的股票，用在真正需要的人身上。": "Tôi mong các con dùng số cổ phiếu tôi để lại để giúp những người thực sự cần.",
   "连抽": "Mở liên tiếp",
+  "20 级解锁十连抽": "Mở 10 liên tiếp mở khóa ở cấp 20",
   "存档管理": "Quản lý dữ liệu lưu",
   "导出存档": "Xuất bản lưu",
   "导入存档": "Nhập bản lưu",
