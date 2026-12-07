@@ -74,6 +74,19 @@ npx cap open ios          # 在 Xcode 中打开工程（需要 macOS）
 
 调试 APK 输出在 `android/app/build/outputs/apk/debug/app-debug.apk`，可直接安装到手机。构建脚本会自动选择 JDK 17–24（优先 JDK 21）并读取 `android/local.properties` 中的 Android SDK 路径。
 
+### GitHub Actions 自动打包
+
+推送 `v*` 标签或手动运行 **Android APK** 工作流即可自动构建 APK。构建产物会作为 Actions Artifact 上传；推送标签时还会把 APK 附加到对应的 GitHub Release。
+
+- 未配置签名密钥时，工作流构建的是可直接安装的调试 APK。
+- 需要正式签名时，在仓库 Secrets 中添加以下四项，工作流会改为构建签名后的 release APK：
+  - `ANDROID_KEYSTORE_BASE64`：keystore 文件的 Base64 编码
+  - `ANDROID_KEYSTORE_PASSWORD`
+  - `ANDROID_KEY_ALIAS`
+  - `ANDROID_KEY_PASSWORD`
+
+本地生成签名 APK 时，设置 `ANDROID_KEYSTORE_FILE`（keystore 路径）及上述密码变量后运行 `npm run android:release`。工作流文件位于 `.github/workflows/android-apk.yml`。
+
 应用图标和启动屏由脚本生成，修改设计后重新运行：
 
 ```powershell

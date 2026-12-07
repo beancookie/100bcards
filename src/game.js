@@ -5719,8 +5719,8 @@ function goldNeed(m){
   return (Math.floor((m.goldClaimLevel??0)/10)+1)*10;
 }
 const goldTaken=m=>save.level.lv<goldNeed(m);
-// five basic packs, taken again five minutes after each claim
-const BASE_GIFT=BASIC_PACK,BASE_GIFT_N=5,BASE_CD=5*60*1000;
+// five basic packs, taken again ten seconds after each claim
+const BASE_GIFT=BASIC_PACK,BASE_GIFT_N=5,BASE_CD=10*1000;
 const baseLeft=m=>Math.max(0,(m.baseAt??0)+BASE_CD-Date.now());
 function updateMarketDot(){
   const m=marketState(),free=(goldTaken(m)?0:1)+(baseLeft(m)?0:1)+m.offers.length-m.claimed.length,button=byId('marketButton');
@@ -5728,7 +5728,8 @@ function updateMarketDot(){
   if(!badge){badge=document.createElement('i');badge.className='entry-badge';button.querySelector('.entry-icon').appendChild(badge);}
   domI18n.text(badge,free);badge.hidden=!free;button.classList.toggle('nudge',free>0);
 }
-setInterval(()=>{if(screen==='home')updateMarketDot();},60000);
+// Keep the home badge in step with the short base-pack cooldown.
+setInterval(()=>{if(screen==='home')updateMarketDot();},5000);
 let marketTimer=0;
 function tickMarket(){
   const now=Date.now(),m=marketState(now);

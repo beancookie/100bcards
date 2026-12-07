@@ -71,13 +71,21 @@ run('npx', ['cap', 'sync', 'android'], { env });
 run(isWindows ? join(projectRoot, 'android', 'gradlew.bat') : join(projectRoot, 'android', 'gradlew'),
   [task, '--console=plain'], { env, cwd: join(projectRoot, 'android') });
 
-const output = task === 'bundleRelease'
+let output = task === 'bundleRelease'
   ? join(projectRoot, 'android', 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab')
   : join(projectRoot, 'android', 'app', 'build', 'outputs', 'apk', task === 'assembleDebug' ? 'debug' : 'release',
     task === 'assembleDebug' ? 'app-debug.apk' : 'app-release.apk');
+if (!existsSync(output) && task === 'assembleRelease') {
+  const unsigned = join(projectRoot, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release-unsigned.apk');
+  if (existsSync(unsigned)) output = unsigned;
+}
 if (existsSync(output)) {
   console.log(`\nBuilt ${output} (${(statSync(output).size / 1024 / 1024).toFixed(1)} MB)`);
-  if (task === 'assembleRelease') console.log('Release APKs are unsigned until a signingConfig is added to android/app/build.gradle.');
+  if (task === 'assembleRelease') {
+    console.log(process.env.ANDROID_KEYSTORE_FILE
+      ? 'Signed with the keystore in ANDROID_KEYSTORE_FILE.'
+      : 'Release APK is unsigned: set ANDROID_KEYSTORE_FILE and the password variables to sign it.');
+  }
 } else {
   console.error(`\nBuild finished but ${output} was not produced.`);
   process.exitCode = 1;
