@@ -4337,14 +4337,54 @@ function navigationLocked(){
   return opening||batchOpening||chestBusy||swapping||!!grip||dialog.open||!levelDialog.hidden;
 }
 const BINDER_PAGE=20;
-const batchButton=byId('baseBatchButton'),BATCH_UNLOCK_LEVEL=20,OTHER_BATCH_MIN=10;
-function canBatchOpen(){
-  const key=save.currentPack,count=shownCount(key);
-  return key===BASIC_PACK?save.level.lv>=BATCH_UNLOCK_LEVEL&&count>0:count>=OTHER_BATCH_MIN;
+const batchButton=byId('baseBatchButton'),BATCH_UNLOCK_LEVEL=20,OTHER_BATCH_MIN=10,BASE_BATCH_MIN=2,BATCH_MAX=10;
+// Packs of the same family share a batch: "europe:1" and "europe:5" are both Europe packs.
+const packFamily=key=>String(key).split(':')[0];
+function batchStock(key=save.currentPack){
+  const family=packFamily(key);
+  return Object.keys(save.packs).reduce((n,other)=>n+(packFamily(other)===family?(save.packs[other]??0):0),0);
 }
-function updateBatchButton(){batchButton.hidden=!canBatchOpen();}
+function batchMinimum(key=save.currentPack){
+  return packFamily(key)===packFamily(BASIC_PACK)?BASE_BATCH_MIN:OTHER_BATCH_MIN;
+}
+// A plan drives both the button state and the draw, so the two can never disagree.
+function batchPlan(key=save.currentPack){
+  const stock=batchStock(key),minimum=batchMinimum(key);
+  if(stock<1)return {visible:false,enabled:false,stock,minimum};
+  if(packFamily(key)===packFamily(BASIC_PACK)&&save.level.lv<BATCH_UNLOCK_LEVEL)
+    return {visible:true,enabled:false,reason:'level',stock,minimum};
+  if(stock<minimum)return {visible:true,enabled:false,reason:'packs',stock,minimum,missing:minimum-stock};
+  return {visible:true,enabled:true,stock,minimum,count:Math.min(BATCH_MAX,stock)};
+}
+function canBatchOpen(key=save.currentPack){return batchPlan(key).enabled;}
+function updateBatchButton(){
+  const plan=batchPlan();
+  batchButton.hidden=!plan.visible;
+  batchButton.disabled=!plan.visible||!plan.enabled;
+  if(!plan.visible)return;
+  // Pass the Chinese source through domI18n so a language change re-translates the hint too.
+  domI18n.text(batchButton,plan.enabled?'连抽':
+    plan.reason==='level'?`${BATCH_UNLOCK_LEVEL} 级解锁`:`还差 ${plan.missing} 包`);
+}
 const batchStopButton=byId('batchStopButton');
-let batchOpening=false,batchPack=null,batchName='',batchPacksLeft=0,batchShown=0,batchTimer=0,batchCue=null,batchStopAfter=null;
+let batchOpening=false,batchPack=null,batchName='',batchQueue=[],batchShown=0,batchTimer=0,batchCue=null,batchStopAfter=null;
+function batchQueueFor(key,count){
+  const family=packFamily(key);
+  // Keep the selected stack first, then fill the batch from the other sizes of the same family.
+  const keys=[key,...Object.keys(save.packs).filter(other=>other!==key&&packFamily(other)===family&&(save.packs[other]??0)>0)];
+  const queue=[];
+  for(const item of keys){
+    for(let n=0;n<(save.packs[item]??0)&&queue.length<count;n++)queue.push(item);
+  }
+  return queue;
+}
+function takeBatchKey(){
+  while(batchQueue.length){
+    const key=batchQueue.shift();
+    if((save.packs[key]??0)>0)return key;
+  }
+  return null;
+}
 function paintBatchStop(){
   batchStopButton.hidden=!batchOpening;
   batchStopButton.disabled=batchStopAfter!==null;
@@ -5167,7 +5207,7 @@ function collectPendingPack(batch=false){
   save.pending=null;
   const people=[person,...revealQueue],tiers=people.map(p=>p.tier);
   trophyOnPack(packKey,people);pityAfterPack(people);
-  if(batch){batchPacksLeft--;tiers.forEach(gainExp);}else addCharge(tiers);
+  if(batch){tiers.forEach(gainExp);}else addCharge(tiers);
   storeSave();counters();
   return person;
 }
@@ -5206,10 +5246,10 @@ function stopBatch(){
   batchOpening=false;
   batchPack=null;
   batchName='';
-  batchPacksLeft=0;
+  batchQueue=[];
   batchStopAfter=null;
   paintBatchStop();
-  batchButton.disabled=false;
+  updateBatchButton();
   card.inert=false;
   byId('favoriteButton').disabled=false;
   if(screen==='result'&&resultSource==='batch'){
@@ -5256,8 +5296,8 @@ function presentBatchCard(person){
 function showBatchCard(person){
   batchShown++;
   checkTrophies();
-  batchOpening=batchStopAfter!==null||revealQueue.length>0||batchPacksLeft>0&&shownCount(batchPack)>0;
-  if(!batchOpening){batchPack=null;batchName='';batchButton.disabled=false;}
+  batchOpening=batchStopAfter!==null||revealQueue.length>0||batchQueue.some(key=>(save.packs[key]??0)>0);
+  if(!batchOpening){batchPack=null;batchName='';updateBatchButton();}
   presentBatchCard(person);
 }
 function advanceBatch(){
@@ -5270,10 +5310,12 @@ function advanceBatch(){
   }
   try{
     if(revealQueue.length){showBatchCard(revealQueue.shift());return;}
-    if(batchPacksLeft===0||save.currentPack!==batchPack||!hasPack()){stopBatch();prepareNext();return;}
+    const key=takeBatchKey();
+    if(!key){stopBatch();prepareNext();return;}
     if(batchName)pastName=batchName;
+    save.currentPack=key;
     createPending();
-    if(!pending||save.pending?.pack!==batchPack){stopBatch();return;}
+    if(!pending||save.pending?.pack!==key){stopBatch();return;}
     const person=collectPendingPack(true);
     pending=null;
     showBatchCard(person);
@@ -5290,16 +5332,25 @@ batchStopButton.addEventListener('click',()=>{
   paintBatchStop();
 });
 function startBatch(){
-  if(batchOpening||opening||swapping||grip||chestBusy||dialog.open||
+  if(batchOpening||opening||swapping||grip||dialog.open||
       !levelDialog.hidden||screen!=='home'||!canBatchOpen())return;
   if(needsPastName(true))return;
+  // Level-chest rewards are already saved; stopping the flight lets a batch use them immediately.
+  if(chestBusy)cancelChestFlights();
+  const plan=batchPlan();
+  if(!plan.enabled)return;
   batchPack=save.currentPack;
-  batchPacksLeft=batchPack===BASIC_PACK?shownCount(batchPack):OTHER_BATCH_MIN;
   batchName=namePackKind()?(save.pending?.pack===batchPack?save.pending.name:save.parked?.[batchPack]?.name)??pastName:'';
   batchShown=0;
+  batchQueue=batchQueueFor(batchPack,plan.count);
   batchOpening=true;
   batchButton.disabled=true;
-  try{dismissGuide();cancelTearFrame();createPending();animateTear();}
+  try{
+    const first=takeBatchKey();
+    if(!first){stopBatch();return;}
+    save.currentPack=first;
+    dismissGuide();cancelTearFrame();createPending();animateTear();
+  }
   catch(e){console.warn('Batch opening interrupted',e);recoverPackInput();}
 }
 batchButton.addEventListener('click',startBatch);

@@ -276,7 +276,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[t
   animation: none;
 }
 
-html.tab-layout #homeView .stage{flex:0 0 auto;max-height:300px}
+html.tab-layout #homeView .stage{flex:1 1 auto;min-height:250px;max-height:300px}
 
 .pack-wrap{height:260px}
 
@@ -355,13 +355,14 @@ dialog::backdrop{background:rgba(245,238,225,.6);-webkit-backdrop-filter:blur(8p
 #marketView{padding-bottom:48px}
 #langButton{height:44px;min-height:44px;max-width:none;width:auto;flex-shrink:0;white-space:nowrap}
 
-.pack-wrap{width:min(180px,50vw);height:calc(min(180px,50vw)*1.4423)}
+/* Cap the pack by the stage height too, so it can never bob over the level bar. */
+.pack-wrap{width:auto;aspect-ratio:104/150;height:min(calc(min(180px,50vw)*1.4423),calc(100% - 32px))}
 
 @media (orientation:landscape) and (max-height:500px){
   .intro{padding-top:12px}
   .tagline{display:none}
   html.tab-layout #homeView .stage{max-height:160px;min-height:150px}
-  .pack-wrap{width:auto;height:140px}
+  .pack-wrap{width:auto;height:min(140px,calc(100% - 28px))}
   .stage.has-pile .pack-wrap{height:140px}
 }
 
