@@ -9,6 +9,32 @@
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
-    "preview": "node scripts/serve.mjs --dist"
+    "build:native": "node scripts/build-native.mjs",
+    "android:apk": "node scripts/build-android.mjs",
+    "android:release": "node scripts/build-android.mjs release",
+    "android:aab": "node scripts/build-android.mjs release aab",
+    "preview": "node scripts/serve.mjs --dist",
+    "smoke": "node scripts/smoke.mjs",
+    "sync:android": "npm run build:native && cap sync android",
+    "sync:ios": "npm run build:native && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.3.8",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/cli": "^8.3.8",
+    "@capacitor/clipboard": "^8.0.1",
+    "@capacitor/core": "^8.3.8",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.3.8",
+    "@capacitor/keyboard": "^8.0.6",
+    "@capacitor/screen-orientation": "^8.0.2",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.0.0"
   }
 }

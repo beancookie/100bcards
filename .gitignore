@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-native/
 .dist-*/
 
 # Local configuration and generated files
@@ -10,3 +11,28 @@ Thumbs.db
 *.log
 100bcards-save-*.json
 100bcards-save-*.txt
+
+# Android build outputs and signing material
+*.apk
+*.aab
+*.jks
+*.keystore
+android/keystore.properties
+android/.idea/
+android/captures/
+*.hprof
+
+# iOS build outputs and signing material
+*.p12
+*.mobileprovision
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+ios/**/xcuserdata/
+ios/**/*.xcuserstate
+
+# Editor and tooling caches
+.idea/
+*.iml
+*.tsbuildinfo
+.eslintcache

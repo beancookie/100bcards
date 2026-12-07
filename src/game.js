@@ -10,6 +10,7 @@ import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS
 import { createLanguageLoader } from './i18n/loader.js';
 import { createSaveStorage } from './game/save-storage.js';
 import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from './game/archive-code.js';
+import { isNativeApp, shareImageNative, shareTextFileNative, copyTextNative, impactNative } from './native/platform.js';
 
 (async()=>{
 const olderEngine=typeof Array.prototype.findLast!=='function'||typeof Object.hasOwn!=='function';
@@ -5081,6 +5082,7 @@ function autoTear(event){
 }
 function animateTear(){
   sfx('tear');
+  impactNative('medium');
   opening=true;
   pouch.setAttribute('aria-busy','true');
   const from=progress;
@@ -5996,6 +5998,7 @@ shareButton.addEventListener('click',()=>{
   trophyBump('shares');
 });
 async function copyText(text){
+  if(await copyTextNative(text))return true;
   try{await navigator.clipboard.writeText(text);return true;}catch{}
   const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;opacity:0';dialog.appendChild(area);area.select();
   let ok=false;try{ok=document.execCommand('copy');}catch{}area.remove();return ok;
@@ -6009,6 +6012,7 @@ function savePicture(canvas,button){
     if(hostDownloads){
       for(const data of [blob,canvas.toDataURL('image/png')]){try{await hostDownloads.save({filename:'card.png',data});return;}catch(e){if(/declin|cancel|abort/i.test(String(e?.code??e?.name??e?.message)))return;}}
     }
+    if(await shareImageNative(canvas))return;
     const file=new File([blob],'card.png',{type:'image/png'});
     try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return;}}catch(e){if(e?.name==='AbortError')return;}
     if(hostDownloads||window.self!==window.top){failed();return;} // a sandboxed frame silently drops plain downloads
@@ -6386,9 +6390,12 @@ function levelUpDialog(){
   if(!open){levelDialog.hidden=false;void levelDialog.offsetWidth;levelDialog.classList.add('in');sfx('levelParty');}
   byId('levelDialogOk').focus({preventScroll:true});
 }
+function closeLevelDialog(){
+  sfx('nav');levelDialogFrom=levelDialogTo=null;levelDialog.classList.remove('in');levelDialog.hidden=true;blockForLevel(false);
+}
 levelDialog.addEventListener('click',event=>{
   if(!event.target.closest('#levelDialogOk')&&event.target.closest('#levelDialogBody'))return;
-  sfx('nav');levelDialogFrom=levelDialogTo=null;levelDialog.classList.remove('in');levelDialog.hidden=true;blockForLevel(false);
+  closeLevelDialog();
 });
 function showOdds(){
   const weights=levelWeights(save.level.lv);
@@ -6829,9 +6836,17 @@ async function showArchiveExport(){
   field.value=text;
   byId('archiveCopy').disabled=false;
   archiveMessage('');
-  try{
+  const name='100bcards-save-'+new Date().toISOString().slice(0,10)+'.txt';
+  if(isNativeApp()){
+    link.removeAttribute('download');
+    link.hidden=false;
+    link.addEventListener('click',async event=>{
+      event.preventDefault();
+      const ok=await shareTextFileNative(text,name);
+      if(!ok&&link.isConnected&&dialog.open)archiveMessage('无法导出存档。');
+    });
+  }else try{
     const blob=new Blob([text],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob);
-    const name='100bcards-save-'+new Date().toISOString().slice(0,10)+'.txt';
     link.href=url;
     link.download=name;
     link.hidden=false;
@@ -7023,5 +7038,21 @@ paintLangButton();
 fitTitle();
 fitDock();
 window.requestIdleCallback?.(prepareCardBackArt);
+
+/* Android hardware back: close the topmost window first, then walk the game home. */
+addEventListener('native-back',()=>{
+  if(!levelDialog.hidden){closeLevelDialog();return;}
+  if(dialog.open){
+    const event=new Event('cancel',{cancelable:true});
+    dialog.dispatchEvent(event);
+    if(!event.defaultPrevented)dialog.close();
+    return;
+  }
+  if(navigationLocked())return;
+  if(screen==='home'){window.__100bNative?.exitApp?.();return;}
+  sfx('nav');
+  if(screen==='result'&&resultSource==='binder')showBinder();
+  else prepareNext();
+});
 
 })();

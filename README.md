@@ -46,6 +46,49 @@ GitHub Pages 从 `main` 分支根目录发布，推送代码后自动更新。
 
 部署到其他静态托管服务时，将 `dist/` 内的内容上传并保持目录结构即可，无需后端服务。资源使用相对路径，可部署在域名根目录或仓库子路径下。托管服务需将 `index.html` 作为首页，并为 `.js` 文件返回 JavaScript MIME 类型。
 
+## 移动端（Capacitor）
+
+游戏通过 [Capacitor](https://capacitorjs.com/) 打包为 Android 与 iOS 应用，网页版不受影响。原生工程位于 `android/` 与 `ios/`，Web 资源由 `npm run build:native` 输出到 `dist-native/`。
+
+环境要求：
+
+- Node.js 22 或更高版本；
+- Android：JDK 21、Android Studio 及 Android SDK 36；
+- iOS：macOS、Xcode 16 及 iOS 15.4 或更高版本的部署目标。
+
+```bash
+npm run build:native      # 生成 dist-native/
+npm run android:apk       # 一步完成同步并生成调试 APK
+npx cap open android      # 在 Android Studio 中打开工程
+npx cap open ios          # 在 Xcode 中打开工程（需要 macOS）
+```
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run sync:android` | 构建 Web 资源并同步到 Android 工程 |
+| `npm run sync:ios` | 构建 Web 资源并同步到 iOS 工程 |
+| `npm run android:apk` | 同步并生成可安装的调试 APK |
+| `npm run android:release` | 生成正式版 APK（需先配置签名） |
+| `npm run android:aab` | 生成 Google Play 使用的 AAB |
+| `npm run smoke` | 用无头浏览器冒烟测试源码与 Capacitor 资源 |
+
+调试 APK 输出在 `android/app/build/outputs/apk/debug/app-debug.apk`，可直接安装到手机。构建脚本会自动选择 JDK 17–24（优先 JDK 21）并读取 `android/local.properties` 中的 Android SDK 路径。
+
+应用图标和启动屏由脚本生成，修改设计后重新运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-assets.ps1
+```
+
+原生端的行为：
+
+- 存档仍以 `localStorage` 为准，同时镜像到应用数据目录下的 `local-storage.json`，启动时自动回填，避免 WebView 存储被系统清理；跨设备迁移继续使用「存档」中的 `100B1` 存档码。
+- 分享卡片图片、导出存档文件时调用系统分享面板；复制存档码使用原生剪贴板。
+- Android 返回键先关闭对话框和升级窗口，再返回主页，主页再按一次退出应用。
+- 打开卡包时触发轻触反馈。
+
+上架前请自行补充商店图标、截图、隐私说明和抽卡概率公示。面向中国大陆应用商店时，游戏类 App 还需要版号与软著。
+
 ## 存档说明
 
 进度保存在当前浏览器的 `localStorage` 中，无需登录，也不提供云端同步。清理站点数据、使用隐私浏览模式或更换浏览器可能导致进度无法保留。
@@ -60,15 +103,19 @@ GitHub Pages 从 `main` 分支根目录发布，推送代码后自动更新。
 
 ```text
 index.html              页面结构及资源入口
+capacitor.config.json   Capacitor 应用配置
 src/
   main.js               游戏启动入口
   game.js               人物生成、抽卡、存档、渲染及游戏界面
   game/                 卡包及等级规则、存档、音效、图鉴查询及触摸对话框处理
   data/                 人物、姓名及生成数据
   i18n/                 按需加载的语言包及渲染翻译工具
+  native/               Capacitor 桥接与 Web 安全封装
   styles/               游戏及主题样式
-assets/fonts/           WOFF 字体及许可说明
-scripts/                本地服务器及构建脚本
+android/                Android 原生工程
+ios/                    iOS 原生工程
+assets/                 字体、应用图标及启动图
+scripts/                本地服务器、构建、图标生成及冒烟测试脚本
 ```
 
 主题样式在游戏样式之后加载。人物数据及来源说明位于 `src/data/history.js`；语言包按需加载，已加载的语言在当前页面内复用；非中文语言同时加载英文作为缺词回退。
