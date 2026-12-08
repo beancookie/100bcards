@@ -1,0 +1,10 @@
+{
+  "format": "extras-jsonl-v1",
+  "rowCount": 3,
+  "occupations": {
+    "88202537867": "MILITARY PERSONNEL",
+    "100000000001": "BUSINESSPERSON",
+    "90100000001": "BUSINESSPERSON"
+  },
+  "notice": "Hand-written rows that sit between the curated world-history set and the generated CBDB set."
+}

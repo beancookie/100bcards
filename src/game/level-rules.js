@@ -2,7 +2,8 @@ export const LEVEL_CELLS=10,LEVEL_CHARGE=[1,2,4,8,16],LEVEL_REFERENCE=100;
 
 export function createLevelWeights(baseWeights) {
 const LEVEL_FULL=baseWeights.slice();
-const LEVEL_START=[40000,10000,400,20,1];
+// The old N mass is folded into R: a new player starts R-heavy, not N-heavy.
+const LEVEL_START=[0,50000,400,20,1];
 function originalLevelWeights(lv){
   const k=.045,t=(1-Math.exp(-k*(lv-1)))/(1-Math.exp(-k*(LEVEL_REFERENCE-1)));
   return LEVEL_START.map((a,i)=>a**(1-t)*LEVEL_FULL[i]**t);
@@ -22,9 +23,9 @@ const HIGH_LEVEL_CURVES=[.10,.01,.001].map((target,i)=>{
 function levelWeights(lv){
   const weights=originalLevelWeights(lv),extra=lv-LEVEL_REFERENCE;
   if(extra<=0)return weights;
-  const rare=weightShares(weights)[1];
   const high=HIGH_LEVEL_CURVES.map(({start,gap,rate})=>start-gap*Math.expm1(rate*extra));
-  return [1-rare-high.reduce((sum,p)=>sum+p,0),rare,...high];
+  // No N any more: R takes everything the high tiers do not.
+  return [0,Math.max(0,1-high.reduce((sum,p)=>sum+p,0)),...high];
 }
 
 return levelWeights;

@@ -1,7 +1,7 @@
 /* Headless smoke test for the web build and the Capacitor web assets.
  * Run with: npm run smoke
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { createStaticServer } from './serve.mjs';
@@ -24,6 +24,11 @@ const roots = [
   { name: 'source', root: projectRoot },
   { name: 'capacitor', root: join(projectRoot, 'dist-native') },
 ];
+
+const wikiMetaPath = join(projectRoot, 'data-src', 'world_people.meta.json');
+const expectedWiki = existsSync(wikiMetaPath)
+  ? (JSON.parse(readFileSync(wikiMetaPath, 'utf8')).output ?? 0)
+  : 0;
 
 let failed = false;
 
@@ -58,6 +63,27 @@ for (const target of roots) {
 
     const title = await page.$eval('#gameTitle', node => node.textContent.trim());
     if (!title) throw Error('game title is empty');
+
+    const packLoaded = await page.evaluate(() => performance
+      .getEntriesByType('resource')
+      .some(entry => entry.name.endsWith('/data/cards.bin')));
+    if (!packLoaded) throw Error('cards.bin was not loaded at startup');
+
+    const header = await page.evaluate(async () => {
+      const response = await fetch('src/data/cards.bin');
+      const buffer = await response.arrayBuffer();
+      const view = new DataView(buffer);
+      return {
+        version: view.getUint16(4, true),
+        total: view.getUint32(8, true),
+        world: view.getUint32(12, true),
+        cbdb: view.getUint32(16, true),
+        wiki: view.getUint32(28, true),
+      };
+    });
+    if (header.version < 2) throw Error(`cards.bin version ${header.version}`);
+    if (!header.total) throw Error('cards.bin has no cards');
+    if (header.wiki !== expectedWiki) throw Error(`wiki count ${header.wiki} != ${expectedWiki}`);
 
     const nativeBridge = await page.evaluate(() => Boolean(window.__100bNative));
     if (nativeBridge) throw Error('native bridge should stay idle on the web');

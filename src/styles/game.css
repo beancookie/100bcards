@@ -59,7 +59,7 @@ section{animation:view-in .45s var(--ease) both}
 #homeView{flex:1;display:flex;flex-direction:column;align-items:center;min-height:0}
 .intro{text-align:center;padding-top:clamp(8px,3.2svh,34px)}
 h1{margin:0;font-size:clamp(32px,10.4vw,52px);line-height:1.1;font-weight:750;letter-spacing:.03em;white-space:nowrap;color:var(--ivory)}
-h1 .number{background:linear-gradient(100deg,#b98e4c 0%,#f6e6bd 38%,#dcbd84 62%,#a87a3a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-right:.08em}
+h1 .number{background:linear-gradient(100deg,#b98e4c 0%,#f6e6bd 38%,#dcbd84 62%,#a87a3a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .rule{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;color:var(--gold);opacity:.75}
 .rule:before,.rule:after{content:"";width:54px;height:1px;background:linear-gradient(90deg,transparent,currentColor)}
 .rule:after{transform:scaleX(-1)}
@@ -1279,6 +1279,7 @@ html.tab-layout #frame>main>section:not(#homeView){flex-shrink:0;padding-top:12p
   .quest-strip .qs-label{display:none}
   .set-grid{grid-template-columns:1fr}
   .title-list{grid-template-columns:1fr}
+  .t-goal{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 }
 :dir(rtl) .quest-strip .qs-title{letter-spacing:0}
 :dir(rtl) .set-head span,:dir(rtl) .goals-section h3 small,:dir(rtl) .title-row .tr-state{margin-inline-start:auto;margin-inline-end:0}

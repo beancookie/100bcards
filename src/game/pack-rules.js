@@ -1,8 +1,9 @@
 export function createPackRules(RARITIES, weighted) {
-const BASE_CARD_WEIGHTS=[1000,500,100,10,1];
-// Pack kinds: continent packs only hold people born there; the rare pack never holds N.
-// two thirds N; the rest keep their usual proportions
-const NAME_PACK_WEIGHTS=[2*BASE_CARD_WEIGHTS.slice(1).reduce((a,b)=>a+b,0),...BASE_CARD_WEIGHTS.slice(1)];
+// Every card now comes from the recorded historical rows, which start at R,
+// so the old N weight is folded into R. No pack rolls tier 0 any more.
+const BASE_CARD_WEIGHTS=[0,1500,100,10,1];
+// Name packs used to be two thirds N; with no N that mass joins R.
+const NAME_PACK_WEIGHTS=[0,1722,100,10,1];
 const PACK_KINDS={
   base:{name:'基础包',groups:null,weights:BASE_CARD_WEIGHTS,lon:null},
   africa:{name:'非洲包',groups:[0,6,10],weights:BASE_CARD_WEIGHTS,lon:20},

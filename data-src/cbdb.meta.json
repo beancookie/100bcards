@@ -1,0 +1,81 @@
+{
+  "format": "cbdb-jsonl-v1",
+  "version": 1,
+  "source": "China Biographical Database Project (CBDB), Harvard University",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "idBase": 90000000000,
+  "idNote": "Game ids are CBDB_ID_BASE + c_personid; the block stays below the retired ids at 90,189,788,103.",
+  "selection": {
+    "deathYearMax": 1912,
+    "age": [
+      14,
+      105
+    ],
+    "requiresOfficeRecord": true,
+    "completeBirthDeath": true,
+    "hometown": true,
+    "hanNameLength": [
+      2,
+      6
+    ],
+    "skipExistingNames": true,
+    "existingNameSources": [
+      "history.jsonl",
+      "extras.jsonl"
+    ],
+    "dedupe": "name + birth month + death month",
+    "merit": "status keywords and office: 3 = emperor, chancellor, general or major thinker; 2 = notable office or mid-tier status; 1 = everyone else"
+  },
+  "input": {
+    "file": "cbdb.db",
+    "bytes": 2731520000,
+    "officeHolders": 295839,
+    "candidates": 12320
+  },
+  "rowCount": 12243,
+  "merits": {
+    "1": 6888,
+    "2": 4381,
+    "3": 974
+  },
+  "regions": {
+    "东亚": 12243
+  },
+  "countries": {
+    "CN": 12243
+  },
+  "categories": {
+    "0": 25,
+    "1": 479,
+    "2": 401,
+    "3": 636,
+    "4": 9601,
+    "5": 46,
+    "6": 1055
+  },
+  "centuries": {
+    "200": 1,
+    "300": 1,
+    "500": 20,
+    "600": 632,
+    "700": 449,
+    "800": 718,
+    "900": 361,
+    "1000": 1147,
+    "1100": 1062,
+    "1200": 1017,
+    "1300": 1057,
+    "1400": 572,
+    "1500": 1310,
+    "1600": 811,
+    "1700": 1042,
+    "1800": 1761,
+    "1900": 282
+  },
+  "skipped": {
+    "name": 16,
+    "duplicate": 61,
+    "date": 0
+  }
+}

@@ -1,4 +1,4 @@
-# 1000亿分之一（1 in 100 Billion）· 社区版
+# 人类群星闪耀时 · 社区版
 
 简体中文 | [English](README.en.md)
 
@@ -87,11 +87,7 @@ npx cap open ios          # 在 Xcode 中打开工程（需要 macOS）
 
 本地生成签名 APK 时，设置 `ANDROID_KEYSTORE_FILE`（keystore 路径）及上述密码变量后运行 `npm run android:release`。工作流文件位于 `.github/workflows/android-apk.yml`。
 
-应用图标和启动屏由脚本生成，修改设计后重新运行：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-assets.ps1
-```
+应用图标和启动屏已提交在 `assets/` 与原生工程中；修改设计后直接替换对应图片即可。
 
 原生端的行为：
 
@@ -121,7 +117,7 @@ src/
   main.js               游戏启动入口
   game.js               人物生成、抽卡、存档、渲染及游戏界面
   game/                 卡包及等级规则、存档、音效、图鉴查询及触摸对话框处理
-  data/                 人物、姓名及生成数据
+  data/                 人物卡二进制、读取器、姓名及生成数据
   i18n/                 按需加载的语言包及渲染翻译工具
   native/               Capacitor 桥接与 Web 安全封装
   styles/               游戏及主题样式
@@ -129,20 +125,24 @@ android/                Android 原生工程
 ios/                    iOS 原生工程
 assets/                 字体、应用图标及启动图
 docs/                   README 使用的截图
-scripts/                本地服务器、构建、图标生成及冒烟测试脚本
+data-src/               已生成的策展数据源（不随包发布）
+datasets/               原始数据集（不随包发布）
+scripts/                本地服务器、构建、数据生成及冒烟测试脚本
 ```
 
-主题样式在游戏样式之后加载。人物数据及来源说明位于 `src/data/history.js`；语言包按需加载，已加载的语言在当前页面内复用；非中文语言同时加载英文作为缺词回退。
+主题样式在游戏样式之后加载。人物卡在启动时解码自 `src/data/cards.bin`（自建二进制格式，含偏移索引；世界历史人物与策展覆盖会立即解码，CBDB 与维基人物池按需惰性解码），数据源与重新生成说明见 `data-src/README.md`；语言包按需加载，已加载的语言在当前页面内复用；非中文语言同时加载英文作为缺词回退。
 
 ## 数据来源
 
-世界历史人物与来源说明位于 `src/data/history.js`。中国历史人物卡来自 **China Biographical Database Project (CBDB)**（哈佛大学），按 CC BY-NC-SA 4.0 许可使用；派生数据位于 `src/data/cbdb.js`，文件名中的简体/繁体姓名由 OpenCC 在构建时生成。
+人物卡打包在 `src/data/cards.bin`，由 `data-src/` 中的源文件生成。中国历史人物卡来自 **China Biographical Database Project (CBDB)**（哈佛大学），按 CC BY-NC-SA 4.0 许可使用；其中的简体/繁体姓名由 OpenCC 在构建时生成。世界历史人物选自 **Pantheon 2.0**，按 CC BY-SA 4.0 许可使用。另有一批已故人物来自 **English Wikipedia People Dataset**（CC BY-SA 3.0，Wikidata 标识符为 CC0），组成独立的惰性 R/SR/SSR 池，在普通、地区与主题卡包中以约 5–10% 的概率出现，不进入名人池或 UR 池。署名与许可信息同时写入二进制的元数据段。
 
-CBDB 原始数据库体积很大，不纳入版本库。需要重新生成时，把 `latest_ZZZ_tables.db` 放在项目根目录，然后运行：
+原始数据集体积很大，不纳入版本库，统一放在 `datasets/`：`cbdb.db`（中國歷代人物傳記資料庫 / CBDB 的 SQLite 快照）与 `english_wikipedia_people_0.ndjson` … `english_wikipedia_people_3.ndjson`（English Wikipedia People Dataset）。目录说明见 `datasets/README.md`。需要重新生成时运行：
 
 ```bash
-python -m pip install opencc-python-reimplemented
-python scripts/build_cbdb.py
+npm run data:cbdb   # 仅在 CBDB 快照变化时需要
+npm run data:wiki
+npm run data:build
+npm run data:check
 ```
 
-脚本只保留生卒年完整、曾任官职、卒年不晚于 1912 年且有籍贯记载的人物，并自动去重。生成文件的注释保留了来源与许可信息；分发时请保留署名并以相同许可共享派生数据。
+`build-cbdb.mjs` 只保留生卒年完整、曾任官职、卒年不晚于 1912 年且有籍贯记载的人物，并自动去重，输出 `data-src/cbdb.jsonl`。`build-world-people.mjs` 流式扫描 English Wikipedia People Dataset，只保留卒于 1900 年前、条目至少 2000 字符、生卒年可解析且年龄不超过 122 岁的已故人物，按 Wikidata QID 去重并跳过已策展的中文人物，输出 `data-src/world_people.jsonl` 与元数据。`pack-cards.mjs` 把世界历史行、三张手写人物、CBDB 行与维基行合并为 `src/data/cards.bin`；`check-cards.mjs` 用与浏览器相同的读取器逐字段校验。数据脚本全部使用 Node（内置 `node:sqlite` 与 `opencc-js`），无需 Python。分发时请保留署名并以相同许可共享派生数据。

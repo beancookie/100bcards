@@ -7,8 +7,7 @@ import { goalCopy } from './i18n/goals.js';
 import { createGameAudio } from './game/audio.js';
 import { createLevelWeights, LEVEL_CELLS, LEVEL_CHARGE, LEVEL_REFERENCE } from './game/level-rules.js';
 import { CHIANG_ID, BUFFETT_ID, MUSK_ID } from './game/constants.js';
-import { HISTORICAL_ROWS_ALL, RETIRED_HISTORICAL_IDS, HISTORICAL_FAME_ORDER_ALL, HISTORICAL_OCCUPATION_NAMES, HISTORICAL_OCCUPATION_CODES_ALL, HISTORICAL_OCCUPATIONS, HISTORICAL_PROFILES, HISTORICAL_TALENT_FIXES, HISTORICAL_WISH_FIXES, HISTORICAL_WISH_REPLACEMENTS, HISTORICAL_EDITORIAL_TALENTS } from './data/history.js';
-import { CBDB_ROWS } from './data/cbdb.js';
+import { HISTORICAL_ROWS_ALL, RETIRED_HISTORICAL_IDS, HISTORICAL_FAME_ORDER_ALL, HISTORICAL_OCCUPATIONS, HISTORICAL_PROFILES, HISTORICAL_WISH_FIXES, HISTORICAL_WISH_REPLACEMENTS, HISTORICAL_EDITORIAL_TALENTS, historicalRow, hasHistoricalRow, cbdbTierCount, cbdbRowAt, wikiTierCount, wikiRowAt, hantOf, isHantName } from './data/catalog.js';
 import { NL_TOK, NL_HAN, NL_LOCAL, NL_EARLY, S2T, S2T_PHRASES, S2T_NAME } from './data/names.js';
 import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS, REGIONAL_RESERVES } from './data/generation.js';
 import { createLanguageLoader } from './i18n/loader.js';
@@ -122,21 +121,11 @@ const HISTORICAL_CATEGORIES=['科学家','哲学家','国家或政府首脑','�
 
 const supportedPersonId=id=>id===BUFFETT_ID||id===MUSK_ID||(id>=1&&id<=TOTAL)||historicalById.has(id);
 const HISTORICAL_ROWS=HISTORICAL_ROWS_ALL.slice();
-HISTORICAL_ROWS.push([88202537867,"蒋介石",3,"统帅",22653,10,31,23703,4,"中国","东亚","CN",0,0,"Q16574",[[214,637,4],[203,873,4],[190,18427,3],[211,53681,3],[215,2137486,2],[217,3864219,2],[86,103728451,1],[78,257913682,1]],"Chiang Kai-shek",65,42]);
-HISTORICAL_OCCUPATIONS.set(CHIANG_ID,'MILITARY PERSONNEL');
-HISTORICAL_ROWS.push([BUFFETT_ID,"沃伦·巴菲特",6,"投资家",23167,8,30,24323,12,"美国","美洲","US",0,0,"Q47213",[],"Warren Buffett",52,75,1]);
-HISTORICAL_OCCUPATIONS.set(BUFFETT_ID,'BUSINESSPERSON');
-HISTORICAL_ROWS.push([MUSK_ID,"埃隆·马斯克",6,"企业家",23657,6,28,null,0,"南非","东非","ZA",0,0,null,[],"Elon Musk",62,72,null,"埃隆·马斯克",3,"BUSINESSPERSON"]);
-HISTORICAL_OCCUPATIONS.set(MUSK_ID,'BUSINESSPERSON');
-const HISTORICAL_OCCUPATION_CODES=HISTORICAL_OCCUPATION_CODES_ALL.filter((_,i)=>HISTORICAL_ROWS_ALL[i][7]!==null);
 const HISTORICAL_FAME_ORDER=HISTORICAL_FAME_ORDER_ALL.filter(id=>HISTORICAL_ROWS.some(row=>row[0]===id));
 HISTORICAL_FAME_ORDER.push(CHIANG_ID);
-const historicalById=new Map(HISTORICAL_ROWS.map(row=>[row[0],row]));
-// CBDB rows are an additional historical pool. They stay out of the startup
-// snapshot tiers and the famous/UR pools; drawCbdbCandidate() reads them directly.
-for(const row of CBDB_ROWS)historicalById.set(row[0],row);
-const CBDB_HANT=new Map(CBDB_ROWS.map(row=>[row[1],row[20]]));
-const CBDB_HANT_NAMES=new Set(CBDB_ROWS.map(row=>row[20]));
+// The binary keeps CBDB rows lazy. This adapter preserves the old
+// get()/has() call sites without materialising 12k rows at startup.
+const historicalById={has:hasHistoricalRow,get:historicalRow};
 const retiredHistoricalIds=new Set(RETIRED_HISTORICAL_IDS);
 const DRAW_WEIGHT=TOTAL+HISTORICAL_BONUS*HISTORICAL_ROWS.length;
 function idForTicket(ticket){
@@ -3192,6 +3181,20 @@ const NATIONS={
   IQ:['伊拉克','IQ'],SY:['叙利亚','SY'],LB:['黎巴嫩','LB'],JO:['约旦','JO'],PS:['巴勒斯坦','PS'],IL:['以色列','IL'],SA:['沙特阿拉伯','SA'],YE:['也门','YE'],OM:['阿曼','OM'],
   IR:['伊朗','IR'],AF:['阿富汗','AF'],NG:['尼日利亚','NG'],GH:['加纳','GH'],CI:['科特迪瓦','CI'],BJ:['贝宁','BJ'],ML:['马里','ML'],NE:['尼日尔','NE'],BF:['布基纳法索','BF'],SN:['塞内加尔','SN'],
 };
+// Additional countries that appear in the Wikipedia people pool. Codes without
+// a NATION_TL entry still show the Chinese country name with an empty period.
+Object.assign(NATIONS,{
+  AE:['阿联酋','AE'],AM:['亚美尼亚','AM'],AO:['安哥拉','AO'],AR:['阿根廷','AR'],AZ:['阿塞拜疆','AZ'],BA:['波黑','BA'],BB:['巴巴多斯','BB'],BE:['比利时','BE'],BH:['巴林','BH'],BN:['文莱','BN'],
+  BS:['巴哈马','BS'],BT:['不丹','BT'],BW:['博茨瓦纳','BW'],BZ:['伯利兹','BZ'],CD:['刚果民主共和国','CD'],CF:['中非','CF'],CG:['刚果','CG'],CM:['喀麦隆','CM'],CR:['哥斯达黎加','CR'],CV:['佛得角','CV'],
+  DJ:['吉布提','DJ'],DK:['丹麦','DK'],EE:['爱沙尼亚','EE'],ER:['厄立特里亚','ER'],FI:['芬兰','FI'],FJ:['斐济','FJ'],GA:['加蓬','GA'],GE:['格鲁吉亚','GE'],GM:['冈比亚','GM'],GN:['几内亚','GN'],
+  GQ:['赤道几内亚','GQ'],GW:['几内亚比绍','GW'],GY:['圭亚那','GY'],HK:['香港','HK'],HR:['克罗地亚','HR'],IS:['冰岛','IS'],KG:['吉尔吉斯斯坦','KG'],KI:['基里巴斯','KI'],KM:['科摩罗','KM'],KW:['科威特','KW'],
+  KZ:['哈萨克斯坦','KZ'],LR:['利比里亚','LR'],LS:['莱索托','LS'],LT:['立陶宛','LT'],LU:['卢森堡','LU'],LV:['拉脱维亚','LV'],MD:['摩尔多瓦','MD'],ME:['黑山','ME'],MG:['马达加斯加','MG'],MK:['北马其顿','MK'],
+  MN:['蒙古','MN'],MO:['澳门','MO'],MR:['毛里塔尼亚','MR'],MT:['马耳他','MT'],MU:['毛里求斯','MU'],MV:['马尔代夫','MV'],MW:['马拉维','MW'],MZ:['莫桑比克','MZ'],NA:['纳米比亚','NA'],NC:['新喀里多尼亚','NC'],
+  NO:['挪威','NO'],PA:['巴拿马','PA'],PF:['法属波利尼西亚','PF'],PG:['巴布亚新几内亚','PG'],PR:['波多黎各','PR'],PY:['巴拉圭','PY'],QA:['卡塔尔','QA'],SB:['所罗门群岛','SB'],SC:['塞舌尔','SC'],SE:['瑞典','SE'],
+  SG:['新加坡','SG'],SI:['斯洛文尼亚','SI'],SL:['塞拉利昂','SL'],SO:['索马里','SO'],SR:['苏里南','SR'],SS:['南苏丹','SS'],ST:['圣多美和普林西比','ST'],SZ:['斯威士兰','SZ'],TD:['乍得','TD'],TG:['多哥','TG'],
+  TJ:['塔吉克斯坦','TJ'],TL:['东帝汶','TL'],TM:['土库曼斯坦','TM'],TO:['汤加','TO'],TT:['特立尼达和多巴哥','TT'],TW:['台湾','TW'],UY:['乌拉圭','UY'],UZ:['乌兹别克斯坦','UZ'],VE:['委内瑞拉','VE'],VU:['瓦努阿图','VU'],
+  WS:['萨摩亚','WS'],ZA:['南非','ZA'],ZM:['赞比亚','ZM'],ZW:['津巴布韦','ZW'],
+});
 // each place: [code, weight, from year, to year, name culture]; the culture of the person's name settles it where it can
 const PLACE_NATIONS={
   关中:[['CN',1]],四川盆地:[['CN',1]],江淮:[['CN',1]],珠江流域:[['CN',1]],长江流域:[['CN',1]],黄河流域:[['CN',1]],
@@ -3440,8 +3443,7 @@ const drawFamousPack=createFamousDraw(HISTORICAL_TIERS,retiredHistoricalIds,birt
 const HISTORICAL_TIER_MASS=HISTORICAL_TIERS.map(pool=>pool.reduce((sum,[weight])=>sum+weight,0));
 // CBDB cards are drawn from their own pool and never enter HISTORICAL_TIERS,
 // so the startup snapshot pass and the famous/UR pools stay exactly as before.
-const CBDB_TIERS=Array.from({length:RARITIES.length},()=>[]);
-for(const row of CBDB_ROWS)CBDB_TIERS[row[21]].push(row);
+// The binary exposes each tier as a contiguous range of CARD records.
 function historicalStage(identity,age){
   let start=0;
   for(const boundary of historicalAgeBoundaries(identity))if(boundary<=age)start=boundary;
@@ -3452,13 +3454,15 @@ function historicalStage(identity,age){
 function ownedHistoricalStages(keys){
   return new Set(Array.isArray(keys)?keys.filter(validKey):[]);
 }
-// A CBDB person is drawn at a random lived age inside the pack's age range.
-function drawCbdbCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random}={}){
-  const pool=CBDB_TIERS[tier];
-  if(!pool?.length)return null;
-  for(let n=0;n<80;n++){
-    const identity=identityOf(pool[Math.floor(rng()*pool.length)][0]);
-    if(groups&&!groups.includes(birthGroup(identity)))continue;
+// A CBDB or Wikipedia person is drawn at a random lived age inside the pack's
+// age range. Both pools expose each rarity as a contiguous range of CARD rows.
+function drawExtraCandidate(countAt,rowAt,tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=80}={}){
+  const count=countAt(tier);
+  if(!count)return null;
+  for(let n=0;n<tries;n++){
+    const row=rowAt(tier,Math.floor(rng()*count));
+    const identity=historicalIdentity(row);
+    if(retiredHistoricalIds.has(identity.id)||groups&&!groups.includes(birthGroup(identity)))continue;
     const min=ageRange?Math.max(0,ageRange[0]):0;
     const max=ageRange?Math.min(identity.maxAge,ageRange[1]):identity.maxAge;
     if(min>max)continue;
@@ -3468,18 +3472,138 @@ function drawCbdbCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ag
   }
   return null;
 }
-function drawNamedCandidate(tier,weights,owned=new Set(),groups=null){
-  if(!weights[tier]||!HISTORICAL_TIER_MASS[tier])return null;
-  // Historical figures also appear in the lower rarities.
-  if(Math.random()>=[0,.00002,.002,.05][tier])return null;
-  const pool=HISTORICAL_TIERS[tier].filter(([,entry])=>!groups||groups.includes(birthGroup(entry.identity)));
+function drawCbdbCandidate(tier,options){
+  return drawExtraCandidate(cbdbTierCount,cbdbRowAt,tier,options);
+}
+function drawWikiCandidate(tier,options){
+  return drawExtraCandidate(wikiTierCount,wikiRowAt,tier,options);
+}
+// The real card pool has no N: every recorded person is R or better. Draws
+// below only ever return people that exist in cards.bin. The simulated 100
+// billion population is still readable for old saves, but never drawn.
+const NORMAL_POOL_TRIES=1200;
+function drawCuratedCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=120}={}){
+  const base=HISTORICAL_TIERS[tier];
+  if(!base?.length)return null;
+  const pool=groups?base.filter(([,entry])=>groups.includes(birthGroup(entry.identity))):base;
   if(!pool.length)return null;
-  for(let n=0;n<60;n++){
-    const {identity,start,span}=weighted(pool,Math.random);
-    const person=snapshot(identity,start+Math.floor(Math.random()*span));
-    if(!owned.has(personKey(person)))return person;
+  for(let n=0;n<tries;n++){
+    const {identity,start,span}=weighted(pool,rng);
+    if(retiredHistoricalIds.has(identity.id))continue;
+    const min=ageRange?Math.max(0,ageRange[0]):0;
+    const max=ageRange?Math.min(identity.maxAge,ageRange[1]):identity.maxAge;
+    if(min>max)continue;
+    const person=snapshot(identity,min+Math.floor(rng()*(max-min+1)));
+    if(person.tier!==tier||owned.has(personKey(person))||!accepts(person))continue;
+    return person;
   }
   return null;
+}
+function drawRealCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=NORMAL_POOL_TRIES}={}){
+  const t=Math.max(1,Math.min(4,tier));
+  if(t===4)return drawHistoricalUR(owned,{groups,accepts,ageRange,rng});
+  const options={groups,owned,accepts,ageRange,rng,tries};
+  const sources=[];
+  if(HISTORICAL_TIERS[t]?.length)sources.push([HISTORICAL_TIER_MASS[t],()=>drawCuratedCandidate(t,options)]);
+  if(cbdbTierCount(t))sources.push([cbdbTierCount(t),()=>drawCbdbCandidate(t,options)]);
+  if(wikiTierCount(t))sources.push([wikiTierCount(t),()=>drawWikiCandidate(t,options)]);
+  const left=sources.slice();
+  while(left.length){
+    const index=weighted(left.map(([weight],i)=>[weight,i]),rng);
+    const person=left[index][1]();
+    if(person)return person;
+    left.splice(index,1);
+  }
+  return null;
+}
+function drawNamedCandidate(tier,weights,owned=new Set(),groups=null){
+  if(!weights[tier])return null;
+  return drawRealCandidate(tier,{groups,owned});
+}
+// Filtered (country / era / themed) packs need a stable pool to sample from.
+// Build a light id index lazily the first time one is opened.
+let REAL_INDEX=null;
+function realIndex(){
+  if(REAL_INDEX)return REAL_INDEX;
+  const list=[];
+  for(let tier=1;tier<=3;tier++){
+    for(let i=0;i<cbdbTierCount(tier);i++){
+      const row=cbdbRowAt(tier,i);
+      if(!retiredHistoricalIds.has(row[0]))list.push({id:row[0],tier,country:row[11],region:row[10],birthMonth:row[4],female:row[12]?1:0});
+    }
+    for(let i=0;i<wikiTierCount(tier);i++){
+      const row=wikiRowAt(tier,i);
+      if(!retiredHistoricalIds.has(row[0]))list.push({id:row[0],tier,country:row[11],region:row[10],birthMonth:row[4],female:row[12]?1:0});
+    }
+  }
+  REAL_INDEX=list;
+  return list;
+}
+const FILTER_POOLS=new Map();
+function filterPool(tier,f){
+  const key=[tier,f.countries?f.countries.join(','):'',f.from??'',f.to??'',f.female===undefined?'':String(f.female)].join('|');
+  let pool=FILTER_POOLS.get(key);
+  if(pool)return pool;
+  pool=realIndex().filter(entry=>entry.tier===tier
+    &&(!f.countries||f.countries.includes(entry.country))
+    &&(f.from===undefined||f.from===null||entry.birthMonth>=f.from*12)
+    &&(f.to===undefined||f.to===null||entry.birthMonth<f.to*12)
+    &&(f.female===undefined||!!entry.female===f.female));
+  FILTER_POOLS.set(key,pool);
+  return pool;
+}
+function drawFilteredReal(tier,f,owned,fits,rng=Math.random){
+  const t=Math.max(1,Math.min(4,tier));
+  // Country packs use the recorded country as the hard filter; profiles and
+  // places would only thin an already sparse pool further.
+  const geo={...f,profiles:null,places:null};
+  const accepts=p=>(!f.countries||f.countries.includes(p.historical?.country))&&filterAccepts(geo,p)&&fits(p);
+  if(t===4)return drawHistoricalUR(owned,{accepts,ageRange:f.age,rng});
+  const curated=drawCuratedCandidate(t,{owned,accepts,ageRange:f.age,rng,tries:180});
+  if(curated)return curated;
+  const pool=filterPool(t,f);
+  if(!pool.length)return null;
+  // Prefer someone new, but a thin country or theme should still honour its
+  // own filter rather than fall through to an unrelated base-pack person.
+  for(const allowOwned of [false,true]){
+    const start=Math.floor(rng()*pool.length),tries=Math.min(pool.length,f.test?600:240);
+    for(let n=0;n<tries;n++){
+      const entry=pool[(start+n)%pool.length];
+      const identity=identityOf(entry.id);
+      if(f.countries){if(!f.countries.includes(identity.historical.country))continue;}
+      else if(!filterAccepts(f,identity))continue;
+      for(const age of filterAges(f,identity,true)){
+        const person=snapshot(identity,age);
+        if(person.tier!==t||!allowOwned&&owned.has(personKey(person))||!fits(person))continue;
+        return person;
+      }
+    }
+  }
+  return null;
+}
+const REAL_NAME_INDEX=new Map();
+let REAL_NAMES_READY=false;
+const normName=name=>String(name||'').normalize('NFKC').toLowerCase().replace(/[\s·•・.\-]/g,'');
+function realNames(){
+  if(REAL_NAMES_READY)return REAL_NAME_INDEX;
+  const add=(name,id)=>{
+    if(!name||retiredHistoricalIds.has(id))return;
+    const key=normName(name);if(!key)return;
+    let list=REAL_NAME_INDEX.get(key);
+    if(!list){list=[];REAL_NAME_INDEX.set(key,list);}
+    list.push(id);
+  };
+  const addRow=row=>{add(row[1],row[0]);add(row[16],row[0]);add(row[20],row[0]);};
+  for(const row of HISTORICAL_ROWS)addRow(row);
+  for(let tier=1;tier<=3;tier++){
+    for(let i=0;i<cbdbTierCount(tier);i++)addRow(cbdbRowAt(tier,i));
+    for(let i=0;i<wikiTierCount(tier);i++)addRow(wikiRowAt(tier,i));
+  }
+  REAL_NAMES_READY=true;
+  return REAL_NAME_INDEX;
+}
+function namesakeIds(name){
+  return realNames().get(normName(name))??[];
 }
 
 function drawTierId(tier){
@@ -3511,13 +3635,7 @@ function drawGifted(tier,group,owned){
   return null;
 }
 function drawTierCandidate(tier,group,owned){
-  if(tier>=2||tier===1&&group!==undefined&&Math.random()<.7)return drawGifted(tier,group,owned);
-  const id=drawTierId(tier);
-  if(retiredHistoricalIds.has(id))return null;
-  const identity=identityOf(id);
-  if(group!==undefined&&(identity.historical||birthGroup(identity)!==group||!acceptsBirthDate(identity,group)))return null;
-  const person=drawSnapshot(identity);
-  return owned?.has(personKey(person))?null:person;
+  return drawRealCandidate(tier,{groups:group===undefined?null:[group],owned:owned??new Set()});
 }
 
 // Weighted simulated population score frequencies, excluding named records.
@@ -3698,8 +3816,8 @@ function validDramaQueue(keys){
 function requiredDrama(state){
   return Math.max(0,...state.targets.map((target,i)=>state.left[i]===1?target:0));
 }
-function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames=new Set(),owned=new Set(),groups=null,keepUR=false,cbdbChance=0){
-  if(!weights.some(w=>w>0))weights=[1,0,0,0,0];
+function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames=new Set(),owned=new Set(),groups=null,keepUR=false,cbdbChance=0,wikiChance=0){
+  if(!weights.some(w=>w>0))weights=[0,1,0,0,0];
   const tier=rollCardTier(weights);
   const minimum=requiredDrama(state);
   const group=groups?weighted(BIRTH_GROUP_WEIGHTS.filter(([,g])=>groups.includes(g)),Math.random):rollBirthGroup();
@@ -3710,9 +3828,13 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
     const person=drawCbdbCandidate(tier,{groups,owned,accepts:p=>!recentNames.has(p.name)&&dramaScore(p)>=minimum});
     if(person)return {person:availableWish(person,new Set(seenWishes.slice(-RECENT_WISH_LIMIT))),queue};
   }
+  if(wikiChance&&tier>0&&tier<4&&!named&&Math.random()<wikiChance){
+    const person=drawWikiCandidate(tier,{groups,owned,accepts:p=>!recentNames.has(p.name)&&dramaScore(p)>=minimum});
+    if(person)return {person:availableWish(person,new Set(seenWishes.slice(-RECENT_WISH_LIMIT))),queue};
+  }
   for(const [i,key] of queue.entries()){
     const person=loadPerson(key);
-    if(person.tier!==tier||owned.has(personKey(person))||groups&&!groups.includes(birthGroup(person)))continue;
+    if(!person.historical||person.tier!==tier||owned.has(personKey(person))||groups&&!groups.includes(birthGroup(person)))continue;
     if(dramaScore(person)<minimum){
       const nearEnd=snapshot(person,person.maxAge);
       if(nearEnd.tier!==tier||dramaScore(nearEnd)<minimum)continue;
@@ -3724,7 +3846,7 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
   }
   if(tier===4){
     if(named)return {person:named,queue:queue.filter(key=>key!==personKey(named))};
-    return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<4?w:0),recentNames,owned,groups,false,cbdbChance);
+    return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<4?w:0),recentNames,owned,groups,false,cbdbChance,wikiChance);
   }
   const seen=new Set(seenWishes.slice(-RECENT_WISH_LIMIT));
   const preferred=minimum||(Math.random()<.48?2:0);
@@ -3741,47 +3863,18 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
     }
     return {person:availableWish(person,seen),queue};
   }
-  const fresh=list=>list.filter(key=>!owned.has(key));
-  let reserve=fresh(REGIONAL_RESERVES[tier][group][reserveLevel(preferred)]);
-  if(!reserve.length)reserve=REGIONAL_RESERVES[tier][group].map(fresh).find(list=>list.length)??[];
-  // Thin pools: any allowed birthplace, then any famous person of the tier, then the tier below.
-  if(!reserve.length)reserve=fresh(REGIONAL_RESERVES[tier].flatMap((lists,g)=>!groups||groups.includes(g)?lists.flat():[]));
-  if(!reserve.length&&HISTORICAL_TIERS[tier].length){
-    const pool=HISTORICAL_TIERS[tier].filter(([,e])=>!groups||groups.includes(birthGroup(e.identity)));
-    if(pool.length){
-      for(let n=0;n<80;n++){
-        const {identity,start,span}=weighted(pool,Math.random);
-        const person=snapshot(identity,start+Math.floor(Math.random()*span));
-        if(!owned.has(personKey(person)))return {person,queue};
-      }
-    }
+  // Real pools only: a thin region falls back to its own tier, then lower
+  // tiers, then any recorded person. Never a simulated 100-billion person.
+  for(let t=tier;t>=1;t--){
+    const person=drawRealCandidate(t,{groups,owned});
+    if(person)return {person:availableWish(person,seen),queue};
   }
-  if(!reserve.length){
-    if(tier>0)return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<tier?w:0),recentNames,owned,groups,keepUR,cbdbChance);
-    const safetyPool=REGIONAL_RESERVES[0][group].flat();
-    const person=loadPerson(safetyPool[Math.floor(Math.random()*safetyPool.length)]);
-    return {person:availableWish(person,seen),queue};
+  for(let t=4;t>=1;t--){
+    const person=drawRealCandidate(t,{owned});
+    if(person)return {person:availableWish(person,seen),queue};
   }
-  if(minimum>0){ // rare tiers have few people: look through every allowed birthplace, also near the end of each life
-    const pool=fresh(REGIONAL_RESERVES[tier].flatMap((lists,g)=>!groups||groups.includes(g)?lists.flat():[]));
-    const offset=Math.floor(Math.random()*pool.length);
-    for(let n=0;n<Math.min(pool.length,240);n++){
-      const p=loadPerson(pool[(offset+n)%pool.length]);
-      if(recentNames.has(p.name))continue;
-      if(dramaScore(p)>=minimum)return {person:availableWish(p,seen),queue};
-      if(p.life!==null){const late=snapshot(p,p.maxAge);if(late.tier===tier&&dramaScore(late)>=minimum&&!owned.has(personKey(late)))return {person:availableWish(late,seen),queue};}
-    }
-    // A small region may hold no such card at this tier; the promised drama comes first, from the tier below.
-    if(tier>1)return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<tier?w:0),recentNames,owned,groups,keepUR,cbdbChance);
-  }
-  const start=Math.floor(Math.random()*reserve.length);
-  const first=loadPerson(reserve[start]);
-  if(!recentNames.has(first.name))return {person:availableWish(first,seen),queue};
-  for(let i=1;i<reserve.length;i++){
-    const person=loadPerson(reserve[(start+i)%reserve.length]);
-    if(!recentNames.has(person.name))return {person:availableWish(person,seen),queue};
-  }
-  return {person:availableWish(first,seen),queue};
+  const person=drawRealCandidate(1,{owned:new Set()});
+  return {person:availableWish(person,seen),queue};
 }
 function advanceDrama(state,person,queue){
   const score=dramaScore(person);
@@ -4006,7 +4099,7 @@ const I18N_PATS=[
   ['g_babies',/^收集 ([\d,]+) 个不满 1 岁的人$/],['g_talents',/^收集 ([\d,]+) 种不同的天赋$/],['g_gifted',/^拥有 ([\d,]+) 张带 3 个以上天赋的卡$/],['g_genius',/^拥有 ([\d,]+) 个 SSR 以上的天赋$/],
   ['g_peak',/^拥有 ([\d,]+) 张单项属性达到 SSR 的卡$/],['g_hex',/^拥有 ([\d,]+) 张六项属性都不低于 60 的卡$/],['g_attr',/^拥有 ([\d,]+) 张(.+)达到 R 的卡$/],
   ['g_kinds',/^开过 ([\d,]+) 种卡包$/],['g_ten',/^开启 ([\d,]+) 个 10 张的卡包$/],['g_gold',/^开启 ([\d,]+) 个黄金包$/],['g_blue',/^开启 ([\d,]+) 个稀有类卡包$/],
-  ['g_twin',/^([\d,]+) 次在一包里开出 2 张以上 SR$/],['g_hot',/^连续 ([\d,]+) 包都开出 R 以上$/],['g_dry',/^连续 ([\d,]+) 包只开出 N$/],['g_night',/^在凌晨 0–5 点开启 ([\d,]+) 包$/],
+  ['g_twin',/^([\d,]+) 次在一包里开出 2 张以上 SR$/],['g_hot',/^连续 ([\d,]+) 包都开出 SR 以上$/],['g_dry',/^连续 ([\d,]+) 包只开出 R$/],['g_night',/^在凌晨 0–5 点开启 ([\d,]+) 包$/],
   ['g_dawn',/^在清晨 5–8 点开启 ([\d,]+) 包$/],['g_streak',/^连续 ([\d,]+) 天开包$/],['g_market',/^在市场领取 ([\d,]+) 包$/],['g_refresh',/^刷新货架 ([\d,]+) 次$/],
   ['g_past',/^回忆起 ([\d,]+) 个前世$/],['g_namesake',/^找到 ([\d,]+) 个同名的人$/],['g_fav',/^收藏 ([\d,]+) 张卡$/],['g_shares',/^分享 ([\d,]+) 次卡片$/],['g_gifts',/^领取 ([\d,]+) 份礼物$/],
   ['g_total',/^获得 ([\d,]+) 个奖杯$/],
@@ -4072,10 +4165,10 @@ async function setLang(code,save=true){
   domI18n.restore(document.body);
   LANG=code;document.documentElement.lang=code;
   const heading=byId('gameTitle');
-  domI18n.text(heading.firstElementChild,tr('1000亿'));
-  heading.lastChild.nodeValue=tr('分之一');
-  domI18n.text(byId('gameTagline'),tr('从地球历史上的所有人类中抽一个！'));
-  document.title=tr('1000亿分之一');
+  domI18n.text(heading.firstElementChild,tr('人类群星'));
+  heading.lastChild.nodeValue=tr('闪耀时');
+  domI18n.text(byId('gameTagline'),tr('从历史长河中，抽出一段闪耀的人生'));
+  document.title=tr('人类群星闪耀时');
   if(save)try{localStorage.setItem(LANG_KEY,code);}catch{}
   domI18n.translate(document.body);
   document.dispatchEvent(new Event('langchange'));
@@ -4095,8 +4188,8 @@ const S2T_CACHE=new Map();
 let S2T_FAMOUS=null;
 function toHant(s){
   let out=S2T_CACHE.get(s);if(out!==undefined)return out;
-  if(typeof CBDB_HANT_NAMES!=='undefined'&&CBDB_HANT_NAMES.has(s))return s;
-  if(typeof CBDB_HANT!=='undefined'){const hant=CBDB_HANT.get(s);if(hant){S2T_CACHE.set(s,hant);return hant;}}
+  if(isHantName(s))return s;
+  {const hant=hantOf(s);if(hant){S2T_CACHE.set(s,hant);return hant;}}
   S2T_FAMOUS??=new Set(typeof HISTORICAL_ROWS!=='undefined'?HISTORICAL_ROWS.map(r=>r[1]):[]);
   if(NAME_LATIN.has(s)||S2T_FAMOUS.has(s)){out='';for(const ch of s)out+=S2T_NAME[ch]??S2T[ch]??ch;}
   else{
@@ -4864,52 +4957,43 @@ function cbdbChance(key){
   if(base==='base')return .1;
   return .12;
 }
+// Wikipedia people are an extra non-Chinese pool for the base, region and
+// themed packs. They never enter the famous pack, the rare packs or the UR pool.
+const WIKI_PACKS=new Set(['base','africa','asia','europe','americas','oceania','ancient','antiquity','medieval','earlymodern','modern','kid','youth','elder','women','men','genius','beauty','lucky','strong','happy','warrior']);
+function wikiChance(key){
+  const base=String(key).split(':')[0];
+  if(!WIKI_PACKS.has(base))return 0;
+  if(base==='asia')return .1;
+  if(base==='base')return .06;
+  return .08;
+}
 function drawFiltered(key,kind,weights,lv,keepUR){
-  const f=kind.filter,owned=ownedHistoricalStages(save.keys),fits=p=>!f.test||f.test(p),tries=f.test||f.age?9000:60000;
-  const cbdb=Math.random()<cbdbChance(key);
-  for(let tier=rollCardTier(weights);tier>=0;tier--){
+  const f=kind.filter,owned=ownedHistoricalStages(save.keys),fits=p=>!f.test||f.test(p);
+  const geo={...f,profiles:null,places:null};
+  for(let tier=rollCardTier(weights);tier>=1;tier--){
     if(tier===4){
       const person=drawHistoricalUR(owned,{
-        accepts:p=>(!f.countries||f.countries.includes(p.historical.country))&&filterAccepts({...f,profiles:null,places:null},p)&&fits(p),
+        accepts:p=>(!f.countries||f.countries.includes(p.historical.country))&&filterAccepts(geo,p)&&fits(p),
         allowOutside:keepUR,ageRange:f.age
       });
       if(person)return person;
-      if(!kind.weights.slice(0,tier).some(Boolean))break;
-      continue;
-    }
-    if(cbdb&&tier>0){
-      const person=drawCbdbCandidate(tier,{owned,ageRange:f.age,accepts:p=>fits(p)&&filterAccepts({...f,profiles:null,places:null},p)&&(!f.countries||f.countries.includes(p.historical.country))});
+    }else{
+      const person=drawFilteredReal(tier,f,owned,fits);
       if(person)return person;
-    }
-    if(tier===3&&Math.random()<.05){ // famous people who fit the pack
-      const pool=HISTORICAL_ROWS.filter(row=>f.countries?f.countries.includes(row[11]):filterAccepts({...f,profiles:null,places:null},identityOf(row[0])));
-      for(let n=0;n<40&&pool.length;n++){
-        const identity=identityOf(pool[Math.floor(Math.random()*pool.length)][0]);
-        const p=snapshot(identity,filterAges(f,identity,false)[0]);
-        if(p.tier===tier&&fits(p)&&!owned.has(personKey(p)))return p;
-      }
-    }
-    const block=GIFT_BLOCKS.find(([t])=>t===tier);
-    for(let n=0;n<tries;n++){
-      const id=block?giftId(giftSlotAt(tier,Math.random())):1+Math.floor(Math.random()*TOTAL),identity=identityOf(id);
-      if(identity.historical||!filterAccepts(f,identity))continue;
-      for(const age of filterAges(f,identity,!!block)){
-        const p=snapshot(identity,age);
-        if(p.tier===tier&&fits(p)&&!owned.has(personKey(p)))return p;
-      }
     }
     if(!kind.weights.slice(0,tier).some(Boolean))break; // no lower tier is allowed in this pack
   }
+  // A strict country or theme with no recorded card still gets a real person.
   return drawFromPack('base:1',save.drama,lv).person;
 }
 // a new player who still has no R after the second pack quietly gets +20% R per pack, until the first R or better;
 // the same for SR, +2% per pack, until the first SR or better
 function pityWeights(w){
-  if(!w[0])return w;
-  const total=w.reduce((a,b)=>a+b,0),out=w.slice();
-  for(const [p,tier] of [[save.pity,1],[save.pitySR,2]]){
-    if(!p||p.off||!p.boost)continue;
-    const move=Math.min(out[0],total*p.boost);out[0]-=move;out[tier]+=move;
+  // No N tier any more, so the safety valve moves R mass into SR.
+  const out=w.slice(),p=save.pitySR;
+  if(p&&!p.off&&p.boost){
+    const total=out.reduce((sum,weight)=>sum+weight,0),move=Math.min(out[1],total*p.boost);
+    out[1]-=move;out[2]+=move;
   }
   return out;
 }
@@ -4966,23 +5050,10 @@ function drawFromPack(key,state=save.drama,lv=save.level.lv){
   const keepUR=weights!==baseWeights;
   if(kind.filter)return {person:availableWish(drawFiltered(key,kind,weights,lv,keepUR),new Set(save.wishHistory)),queue:state.queue.slice()};
   const recentNames=new Set(save.keys.slice(-99).map(item=>identityOf(Number(item.split(':')[0])).name));
-  if(!save.draws&&!save.keys.length){ // a new player's very first card is always an N
-    for(let i=0;i<12;i++){const first=drawDramaticPack(state,save.wishHistory,[1,0,0,0,0],recentNames,new Set(),kind.groups);if(first.person.tier===0)return first;}
+  if(!save.draws&&!save.keys.length&&String(key).split(':')[0]==='base'){ // the opening card is always an R
+    for(let i=0;i<12;i++){const first=drawDramaticPack(state,save.wishHistory,[0,1,0,0,0],recentNames,new Set(),kind.groups);if(first?.person.tier===1)return first;}
   }
-  const got=drawDramaticPack(state,save.wishHistory,weights,recentNames,ownedHistoricalStages(save.keys),kind.groups,keepUR,cbdbChance(key));
-  // Keep the prehistoric look-alikes as occasional SSR cards.
-  const lookAlikeChance=weights[3]>0?.05*Math.min(1,weights[4]/weights[3]):0;
-  if(got.person.tier===3&&Math.random()<lookAlikeChance){
-    const choices=[];
-    for(const id of [1635859085,4469487301]){
-      for(let n=0;n<8;n++){
-        const person=drawPerson(id);
-        if(!save.keys.includes(personKey(person))){choices.push(person);break;}
-      }
-    }
-    if(choices.length)return {...got,person:choices[Math.floor(Math.random()*choices.length)]};
-  }
-  return got;
+  return drawDramaticPack(state,save.wishHistory,weights,recentNames,ownedHistoricalStages(save.keys),kind.groups,keepUR,cbdbChance(key),wikiChance(key));
 }
 // Bookkeeping for one collected card; finishPack replays exactly what createPending simulated.
 function collectCard(who,queue){
@@ -5026,21 +5097,11 @@ function pastLife(name){
   for(const ch of name.normalize('NFKC')){const c=ch.codePointAt(0);a=Math.imul(a^c,0x01000193)>>>0;b=Math.imul(b+c^b>>>15,0x85ebca6b)>>>0;}
   a=Math.imul(a^a>>>16,0xc2b2ae35)>>>0;b=Math.imul(b^b>>>13,0x27d4eb2f)>>>0;
   const r=randomFor(a,b);
-  let tier=rollCardTier(NAME_PACK_WEIGHTS,r);
-  if(tier===4){
-    const person=drawHistoricalUR(new Set(),{rng:r});
-    if(person)return person;
-    tier=3;
-  }
-  const block=GIFT_BLOCKS.find(([t])=>t===tier);
-  let last=null;
-  for(let n=0;n<200;n++){
-    const id=block?giftId(giftSlotAt(tier,r())):1+Math.floor(r()*TOTAL),identity=identityOf(id);
-    if(identity.historical)continue;
-    const ages=block?[.3,.5,.7,.9].map(f=>Math.floor(identity.maxAge*f)):[Math.floor(r()*(identity.maxAge+1))];
-    for(const age of ages){last=snapshot(identity,age);if(last.tier===tier)return last;}
-  }
-  return last;
+  const tier=rollCardTier(NAME_PACK_WEIGHTS,r);
+  // Same name, same recorded person: the seed decides who, never a fake life.
+  return drawRealCandidate(tier,{rng:r})
+    ?? drawRealCandidate(Math.max(1,tier-1),{rng:r})
+    ?? drawRealCandidate(1,{rng:r});
 }
 // Which name cultures a typed name belongs to: its script first, then the game's own name lists, then the device language.
 const CHINA_PROFILES=['chinaEarly','chinaImperial','chinaModern'];
@@ -5077,41 +5138,32 @@ function nameProfiles(name){
   if(has(/[a-z]/i))return NAME_LANGS[latinNameLanguage(name)];
   return CHINA_PROFILES;
 }
-// A random ordinary person from those cultures, at the pack's odds, who will carry the typed name.
-const FAMOUS_BY_NAME=(()=>{let map=null;return key=>{if(!map){map=new Map();const norm=t=>String(t||'').normalize('NFKC').toLowerCase().replace(/[\s·•・.\-]/g,'');for(const row of HISTORICAL_ROWS){for(const n of [row[1],row[16]])if(n&&!map.has(norm(n)))map.set(norm(n),row[0]);}map.norm=norm;}return map.get(map.norm(key));};})();
-function namesake(name){
-  const id=FAMOUS_BY_NAME(name);
-  { // the person themselves, once in a while
-    if(id&&Math.random()<.01){const identity=identityOf(id),owned=ownedHistoricalStages(save.keys);
-      for(let n=0;n<12;n++){
-        const p=snapshot(identity,Math.floor(Math.random()*(identity.maxAge+1)));
-        if(!owned.has(personKey(p)))return p;
-      }}
-  }
-  const want=new Set(nameProfiles(name));
-  const weights=urPityWeights(NAME_PACK_WEIGHTS,save.level.lv);
-  for(let tier=rollCardTier(weights);tier>=0;tier--){
-    if(tier===4){
-      const person=id&&drawHistoricalUR(ownedHistoricalStages(save.keys),{accepts:p=>p.id===id});
-      if(person)return person;
-      continue;
-    }
-    const block=GIFT_BLOCKS.find(([t])=>t===tier);
-    for(let n=0;n<40000;n++){
-      const id=block?giftId(giftSlotAt(tier,Math.random())):1+Math.floor(Math.random()*TOTAL),identity=identityOf(id);
-      if(identity.historical||!want.has(identity.profile))continue;
-      const ages=block?[.3,.5,.7,.9].map(f=>Math.floor(identity.maxAge*f)):[Math.floor(Math.random()*(identity.maxAge+1))];
-      for(const age of ages){
-        const p=snapshot(identity,age);
-        if(p.tier===tier&&!save.keys.includes(personKey(p)))return p;
-      }
-    }
-  }
-  return drawFromPack('base:1').person;
+// The namesake pack may only return someone the dataset actually contains.
+// If no recorded person carries the typed name, the caller asks for another.
+function hasNamesake(name){
+  return namesakeIds(name).length>0;
 }
-/* Rebase 2026-12-03: name filter stripped from the base (user decision) — every name passes. */
+function namesake(name){
+  const ids=namesakeIds(name);
+  if(!ids.length)return null;
+  const owned=ownedHistoricalStages(save.keys);
+  const start=Math.floor(Math.random()*ids.length);
+  for(let n=0;n<Math.min(ids.length,40);n++){
+    const identity=identityOf(ids[(start+n)%ids.length]);
+    for(let k=0;k<12;k++){
+      const p=snapshot(identity,Math.floor(Math.random()*(identity.maxAge+1)));
+      if(!owned.has(personKey(p)))return p;
+    }
+  }
+  const identity=identityOf(ids[start]);
+  return snapshot(identity,Math.floor(Math.random()*(identity.maxAge+1)));
+}
+// Past-life accepts every name (it maps to a recorded person). The namesake
+// pack can only offer someone the dataset actually contains, so an unknown
+// name gets a clear message instead of a fabricated namesake.
 function restrictedPackName(name){
-  return false;
+  if(namePackKind()!=='namesake')return '';
+  return hasNamesake(name)?'':'历史记录中没有找到这个名字，请换一个。';
 }
 // Asks for the name before the pack can be torn. Returns true while the pack is still waiting for it.
 function needsPastName(forBatch=false){
@@ -5124,10 +5176,11 @@ function needsPastName(forBatch=false){
 dialog.addEventListener('click',event=>{
   const button=event.target.closest('[data-past]');if(!button)return;
   const input=byId('pastInput'),name=input.value.trim();if(!name)return;
-  if(restrictedPackName(name)){
+  const problem=restrictedPackName(name);
+  if(problem){
     const message=byId('pastNameMessage');
     message.hidden=false;
-    domI18n.text(message,'请换一个名字。');
+    domI18n.text(message,problem);
     input.setAttribute('aria-invalid','true');
     input.focus();
     return;
@@ -5162,7 +5215,9 @@ function createPending(){
     storeSave();counters();return;
   }
   if(namePackKind()==='namesake'){
-    pending=namesake(pastName);
+    const person=namesake(pastName);
+    if(!person){pastName='';needsPastName();return;} // no recorded namesake: ask again
+    pending=person;
     save.pending={cards:[personKey(pending)],queue:save.drama.queue.slice(),wishId:pending.wishId,pack:save.currentPack,name:pastName,rest:[]};
     storeSave();counters();return;
   }
@@ -5825,7 +5880,7 @@ dialog.addEventListener('cancel',event=>{if(dialogBack){event.preventDefault();c
 dialog.addEventListener('close',()=>{if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});});
 
 if(!initPack3d())showPackFallback();
-document.fonts?.load('750 16px Archive','1000亿分之一').then(()=>{paintPackTextures();wakePack();}).catch(()=>{});
+document.fonts?.load('750 16px Archive','人类群星闪耀时').then(()=>{paintPackTextures();wakePack();}).catch(()=>{});
 document.documentElement.style.setProperty('--paper-tex',`url(${paperTexture(1)})`);
 document.documentElement.style.setProperty('--desk-tex',`url(${paperTexture(.55)})`);
 sizeFx();fx.hidden=true;
@@ -6622,7 +6677,8 @@ function levelUpDialog(){
     <p class="lu-title">升级</p>
     <div class="lu-levels"><span class="lu-old">${from}</span><svg viewBox="0 0 40 16" aria-hidden="true"><path d="M2 8h30M26 2l8 6-8 6" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lu-new">${to}</span><i>级</i></div>
     <div class="lu-rows">${RARITIES.map((r,i)=>{const a=oddsPct(before,i),b=oddsPct(after,i),up=after[i]/after.reduce((x,y)=>x+y,0)>before[i]/before.reduce((x,y)=>x+y,0);
-      return `<div class="lu-row${a===b?' same':up?' up':' down'}" style="--i:${i}"><span class="rarity ${r.key}">${r.key}</span><span class="lu-a">${a}</span><svg viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5h11M9 1.500l4 3.500-4 3.500" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="lu-b">${b}</b></div>`;}).join('')}</div>
+      return {r,i,a,b,up};}).filter(({i})=>before[i]>0||after[i]>0).map(({r,a,b,up},k)=>
+      `<div class="lu-row${a===b?' same':up?' up':' down'}" style="--i:${k}"><span class="rarity ${r.key}">${r.key}</span><span class="lu-a">${a}</span><svg viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5h11M9 1.500l4 3.500-4 3.500" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="lu-b">${b}</b></div>`).join('')}</div>
     <button type="button" class="lu-ok" id="levelDialogOk">太棒了！</button>`);
   if(!open){levelDialog.hidden=false;void levelDialog.offsetWidth;levelDialog.classList.add('in');sfx('levelParty');}
   byId('levelDialogOk').focus({preventScroll:true});
@@ -6638,7 +6694,7 @@ function showOdds(){
   const weights=levelWeights(save.level.lv),pity=save.urPity;
   const pityBlock=save.level.lv>=LEVEL_REFERENCE?`<div class="odds-pity"><div class="pity-head"><span>${tr('UR 保底')}</span><b>${pity<0?tr('已触发'):`${pity}/500`}</b></div>${pity>=0?`<div class="pity-bar" aria-hidden="true"><i style="width:${Math.min(100,pity/5)}%"></i></div><p>${tr('满 500 时下一包必出 UR')}</p>`:''}</div>`:'';
   sfx('nav');
-  openDialog('抽卡几率',`<p class="odds-sub">升级后提升</p><div class="odds">${RARITIES.map((r,i)=>`<div class="odds-row"><span class="rarity ${r.key}">${r.key}</span><b>${oddsPct(weights,i)}</b></div>`).join('')}</div>${pityBlock}<p class="odds-note">注意：清理浏览器记录可能会导致游戏进度丢失！</p>`);
+  openDialog('抽卡几率',`<p class="odds-sub">升级后提升</p><div class="odds">${RARITIES.map((r,i)=>({r,i})).filter(({i})=>weights[i]>0).map(({r,i})=>`<div class="odds-row"><span class="rarity ${r.key}">${r.key}</span><b>${oddsPct(weights,i)}</b></div>`).join('')}</div>${pityBlock}<p class="odds-note">注意：清理浏览器记录可能会导致游戏进度丢失！</p>`);
 }
 byId('levelInfo').addEventListener('click',showOdds);
 renderLevel();
@@ -6844,7 +6900,7 @@ const TROPHY_TRACKS=[
   {id:'gold',name:'淘金',goal:n=>`开启 ${n} 个黄金包`,steps:[[1,TW],[5,TB],[15,TP],[30,TO],[36,TX]],value:s=>tn('gold')},
   {id:'blue',name:'识货',goal:n=>`开启 ${n} 个稀有类卡包`,steps:[[3,TW],[15,TB],[50,TP],[120,TO],[150,TX]],value:s=>tn('blue')},
   {id:'twin',name:'双喜',goal:n=>`${n} 次在一包里开出 2 张以上 SR`,steps:[[1,TB],[5,TP],[15,TO],[24,TX]],value:s=>tn('twin')},
-  {id:'hot',name:'欧气',goal:n=>`连续 ${n} 包都开出 R 以上`,steps:[[3,TW],[5,TB],[7,TP],[9,TO],[10,TX]],value:s=>tn('hotMax')},
+  {id:'hot',name:'欧气',goal:n=>`连续 ${n} 包都开出 SR 以上`,steps:[[3,TW],[5,TB],[7,TP],[9,TO],[10,TX]],value:s=>tn('hotMax')},
   {id:'night',name:'夜猫子',goal:n=>`在凌晨 0–5 点开启 ${n} 包`,steps:[[1,TB],[20,TP],[60,TO],[90,TX]],value:s=>tn('night')},
   {id:'dawn',name:'早起',goal:n=>`在清晨 5–8 点开启 ${n} 包`,steps:[[1,TB],[20,TP],[60,TO],[90,TX]],value:s=>tn('dawn')},
   {id:'streak',name:'常来',goal:n=>`连续 ${n} 天开包`,steps:[[2,TW],[4,TB],[7,TP],[14,TO],[20,TX]],value:s=>tn('streak')},
@@ -6960,10 +7016,10 @@ function trophyOnPack(packKey,people){ // counted at the tear; banners wait for 
   if(!t.kinds.includes(name))t.kinds.push(name);
   if(packCards(packKey)===10)add('ten');if(kind.shelf==='gold')add('gold');if(kind.shelf==='blue'||kind.shelf==='purple')add('blue');
   if(people.filter(p=>p.tier>=2).length>=2)add('twin');
-  if(people.some(p=>p.tier>0)){add('hot');n.hotMax=Math.max(n.hotMax??0,n.hot);}
+  if(people.some(p=>p.tier>=2)){add('hot');n.hotMax=Math.max(n.hotMax??0,n.hot);}
   else n.hot=0;
   if(name!=='past'&&name!=='namesake'){
-    n.dry=people.every(p=>p.tier===0)?(n.dry??0)+1:0;
+    n.dry=people.every(p=>p.tier<=1)?(n.dry??0)+1:0;
     n.dryMax=Math.max(n.dryMax??0,n.dry);
   }
   const h=new Date().getHours();if(h<5)add('night');else if(h<8)add('dawn');
@@ -6987,7 +7043,7 @@ byId('trophyButton').addEventListener('click',showTrophies);
 document.body.dataset.screen??=screen;
 
 // Retain the existing dry-streak achievement.
-if(!TROPHY_TRACKS.some(t=>t.id==='dry'))TROPHY_TRACKS.push(  {id:'dry',name:'非酋',goal:n=>`连续 ${n} 包只开出 N`,steps:[[8,TB],[12,TP],[15,TO],[16,TX]],value:s=>tn('dryMax')});
+if(!TROPHY_TRACKS.some(t=>t.id==='dry'))TROPHY_TRACKS.push(  {id:'dry',name:'非酋',goal:n=>`连续 ${n} 包只开出 R`,steps:[[8,TB],[12,TP],[15,TO],[16,TX]],value:s=>tn('dryMax')});
 trophyReady=true;
 checkTrophies(trophyFirstRun);
 if(!save.draws&&!save.keys.length&&pending&&pending.tier>0&&!packKind(save.currentPack).famous){pending=null;save.pending=null;createPending();}
@@ -7091,8 +7147,7 @@ function titleSection(){
 function goalsBody(){
   ensureQuests();
   const q=save.quests;
-  return `<p class="goals-intro">${safe(tr('目标与收藏'))}</p>`+
-    questSection(tr('今日委托'),dailyQuests(),q.dailyBase,q.dailyClaimed,q.dailyBonus,'daily')+
+  return questSection(tr('今日委托'),dailyQuests(),q.dailyBase,q.dailyClaimed,q.dailyBonus,'daily')+
     questSection(tr('本周委托'),weeklyQuests(),q.weeklyBase,q.weeklyClaimed,q.weeklyBonus,'weekly')+
     titleSection();
 }

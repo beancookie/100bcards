@@ -1,34 +1,49 @@
 /* Unified button system.
    Loaded after game.css and archive.css, so the archive paper theme is the base.
+   The page is warm paper (#f5eee1); buttons must never dissolve into it, so every
+   control gets a near-white face, a visibly darker warm outline and a bottom edge.
    Roles:
-     primary   light gold fill + ink + a hard gold bottom edge
-     secondary paper card fill + hairline + ink
+     primary   gold gradient + ink + a hard gold bottom edge
+     secondary near-white paper + warm hairline + a bottom edge
      selected  deep gold fill + paper text
-     ghost     transparent + muted ink
-   Sizes: 30 (dense row) / 36 (compact) / 44 (standard) / 52 (hero).
-   Radii: 999 (pill actions) / 12 (segmented + row buttons) / 50% (icons). */
+     quiet     flat paper-2, for disabled and status only
+   Shapes:
+     actions   12px (primary 14px)
+     utility   capsule
+     icons     50%
+   Sizes: 30 (dense) / 38 (compact) / 44 (standard) / 52 (hero). */
 
 :root{
   --btn-h-xs:30px;
-  --btn-h-sm:36px;
+  --btn-h-sm:38px;
   --btn-h-md:44px;
   --btn-h-lg:52px;
-  --btn-radius:999px;
-  --btn-radius-row:12px;
-  --btn-pad-xs:0 12px;
-  --btn-pad-sm:0 16px;
-  --btn-pad-md:0 22px;
-  --btn-pad-lg:0 48px;
-  --btn-track:.02em;
-  --btn-bg:var(--arc-card);
-  --btn-bg-hover:#fffdf7;
-  --btn-line:var(--arc-line);
-  --btn-ink:var(--arc-ink);
-  --btn-ink-2:var(--arc-ink-2);
-  --btn-gold:var(--arc-gold);
-  --btn-gold-soft:var(--arc-gold-soft);
-  --btn-paper-2:var(--arc-paper-2);
-  --btn-shadow:inset 0 1px 0 #fffdf9,0 1px 2px #372c4c12;
+  --btn-radius:12px;
+  --btn-radius-lg:14px;
+  --btn-radius-pill:999px;
+  --btn-pad-xs:12px;
+  --btn-pad-sm:16px;
+  --btn-pad-md:20px;
+  --btn-pad-lg:48px;
+  --btn-track:.01em;
+  /* The page is #f5eee1, the card face is #fbf7ee. Buttons sit a full step
+     lighter and use a much darker tan line so they read as controls. */
+  --btn-bg:#fffdf7;
+  --btn-bg-2:#faf3e3;
+  --btn-bg-hover:#ffffff;
+  --btn-line:#c2a468;
+  --btn-line-strong:#a5834a;
+  --btn-ink:#241c25;
+  --btn-ink-2:#5f5462;
+  --btn-gold:#8a5a1c;
+  --btn-gold-2:#b07c2c;
+  --btn-gold-soft:#f0d49a;
+  --btn-gold-soft-hi:#fbe7b8;
+  --btn-paper-2:#efe6d2;
+  --btn-disabled:#eee4d1;
+  --btn-disabled-ink:#85796a;
+  --btn-shadow:inset 0 1px 0 #fffef9,0 1px 0 #d8c6a2,0 3px 7px -5px #4a351a66;
+  --btn-shadow-raised:inset 0 1px 0 #fff8de,0 2px 0 #9c6d2a,0 7px 15px -9px #5b3a12aa;
   --btn-t:.15s;
 }
 
@@ -37,38 +52,57 @@
 :where(.primary,.lu-ok,.claim,.q-claim,.ms-claim,
   .quest-bonus button,.archive-action,.batch-stop,.base-batch,
   .back,.share-button,.title-row,.lang-item,
-  .binder-tabs button,.tier-filter button,.pager button,
-  .icon-button,.index-button,.binder-favorite,.quest-strip){
+  .binder-tabs button,.tier-filter button,.tier-filter .rarity,.pager button,
+  .icon-button,.index-button,.binder-favorite,.quest-strip,.foot-pill,
+  .entry,.level-info,.level-chest,.tray-pack,.ability-more,.t-claims .claim){
   box-sizing:border-box;
   cursor:pointer;
   touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
   transition:background var(--btn-t),border-color var(--btn-t),box-shadow var(--btn-t),color var(--btn-t),transform var(--btn-t),filter var(--btn-t);
 }
 
 /* ---------- primary ---------- */
-.primary{
-  height:var(--btn-h-lg);min-height:var(--btn-h-lg);
-  padding:0 var(--btn-pad-lg);
-  border:1px solid var(--btn-gold);border-radius:var(--btn-radius);
-  background:var(--btn-gold-soft);color:var(--btn-ink);
-  box-shadow:0 2px 0 var(--btn-gold);
-  font-size:14px;font-weight:700;letter-spacing:var(--btn-track);text-indent:0;
-}
+.primary,
 #levelDialog .lu-ok{
   height:var(--btn-h-lg);min-height:var(--btn-h-lg);
   padding:0 var(--btn-pad-lg);
-  border:1px solid var(--btn-gold);border-radius:var(--btn-radius);
-  background:var(--btn-gold-soft);color:var(--btn-ink);
-  box-shadow:0 2px 0 var(--btn-gold);
-  font-size:15px;font-weight:700;letter-spacing:var(--btn-track);text-indent:0;
+  border:1.5px solid var(--btn-gold);border-radius:var(--btn-radius-lg);
+  background:linear-gradient(180deg,#f9e3ae 0%,#efcb85 58%,#e3b96b 100%);
+  color:#2a1b06;
+  box-shadow:var(--btn-shadow-raised);
+  font-size:14px;font-weight:750;letter-spacing:var(--btn-track);text-indent:0;
+  line-height:1.2;
 }
+#levelDialog .lu-ok{padding:0 24px;font-size:15px}
+
+/* Keep the decorative marks inside the CTA instead of letting them sit on
+   the text baseline (the old layout pushed the label out of the button). */
+.primary{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden}
+.primary .lead{
+  position:absolute;left:18px;top:50%;transform:translateY(-50%);
+  width:11px;height:11px;color:var(--btn-gold);
+}
+.primary .arrow{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  width:36px;height:36px;border-radius:50%;
+  display:grid;place-items:center;
+  background:var(--btn-gold);color:#fff6e2;
+  box-shadow:inset 0 1px 0 #ffffff40,0 2px 5px #0004;
+}
+.primary .arrow svg{width:15px;height:15px}
+.primary .again-dots{margin-inline-start:0}
+#againButton.pack-progress{padding:7px 50px}
+#againButton.pack-progress #againLabel{line-height:1.15;overflow-wrap:anywhere}
+
 #dialog .share-actions .claim[data-gift="claim"],
 #dialog .share-actions .claim[data-gift="confirm"],
 #dialog .share-actions .claim[data-past],
 #dialog .save-actions #archiveRead,
 #dialog .save-actions #archiveConfirm{
-  background:var(--btn-gold-soft);border-color:var(--btn-gold);
-  color:var(--btn-ink);box-shadow:0 2px 0 var(--btn-gold);
+  border-color:var(--btn-gold);
+  background:linear-gradient(180deg,#f9e3ae 0%,#efcb85 58%,#e3b96b 100%);
+  color:#2a1b06;box-shadow:var(--btn-shadow-raised);
 }
 
 /* ---------- secondary ---------- */
@@ -76,53 +110,95 @@
 #dialog .share-actions .claim,
 #dialog .save-actions .claim,
 #dialog .save-actions .archive-action,
+#marketView .offer .claim,
 #marketView .market-grid .claim,
-.batch-stop,.share-button,.lang-item{
+.share-button,
+.t-claims .claim{
   height:var(--btn-h-md);min-height:var(--btn-h-md);
   padding:0 var(--btn-pad-md);
-  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
-  background:var(--btn-bg);color:var(--btn-ink);
+  border:1.5px solid var(--btn-line);border-radius:var(--btn-radius);
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--btn-ink);
   box-shadow:var(--btn-shadow);
   font-size:13px;font-weight:700;letter-spacing:var(--btn-track);text-indent:0;
+  line-height:1.2;white-space:normal;overflow-wrap:anywhere;
 }
-#marketView .offer .claim{
-  height:var(--btn-h-md);min-height:var(--btn-h-md);
-  background:var(--btn-bg);border-color:var(--btn-line);color:var(--btn-ink);
-  box-shadow:var(--btn-shadow);letter-spacing:0;text-indent:0;
-}
+#dialog .share-actions .claim{padding:0 var(--btn-pad-sm)}
+#marketView .market-grid .claim{padding:0 14px}
+
 .back{
   height:var(--btn-h-sm);min-height:var(--btn-h-sm);
-  padding:0 14px 0 10px;
-  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
-  background:var(--btn-bg);color:var(--btn-ink);
+  padding:0 15px 0 11px;
+  border:1.5px solid var(--btn-line);border-radius:var(--btn-radius-pill);
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--btn-ink);
   box-shadow:var(--btn-shadow);
-  font-size:12.5px;letter-spacing:0;
+  font-size:12.5px;font-weight:700;letter-spacing:0;line-height:1.2;
 }
-.base-batch{
-  height:var(--btn-h-sm);min-height:var(--btn-h-sm);
-  padding:0 var(--btn-pad-sm);
-  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
-  background:var(--btn-bg);color:var(--btn-ink);
+
+/* Batch action under the pack. It is the second door into the same ritual, so
+   it gets the primary gold face at a compact size; when it is locked it turns
+   into a quiet dashed status card instead of a dead gold button. */
+.base-batch,
+#baseBatchButton{
+  position:relative;z-index:1;
+  display:inline-flex;align-items:center;justify-content:center;
+  width:auto;min-width:132px;max-width:min(100%,320px);
+  height:auto;min-height:44px;
+  margin:2px 0 10px;padding:9px 24px;
+  border:1.5px solid var(--btn-gold);border-radius:var(--btn-radius);
+  background:linear-gradient(180deg,#f9e3ae 0%,#efcb85 58%,#e3b96b 100%);
+  color:#2a1b06;
+  box-shadow:var(--btn-shadow-raised);
+  font:inherit;font-size:13px;font-weight:750;line-height:1.25;
+  text-align:center;text-indent:0;letter-spacing:var(--btn-track);
+  white-space:normal;overflow-wrap:anywhere;
+}
+#baseBatchButton[hidden]{display:none}
+#baseBatchButton:disabled{
+  border:1.5px dashed #b7a17b;
+  background:var(--btn-disabled);color:var(--btn-disabled-ink);
+  box-shadow:none;opacity:1;cursor:default;
+}
+
+.batch-stop{
+  height:var(--btn-h-md);min-height:var(--btn-h-md);
+  padding:8px 18px;
+  border:1.5px solid var(--btn-line);border-radius:var(--btn-radius-pill);
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--btn-ink);
   box-shadow:var(--btn-shadow);
-  font-size:12px;letter-spacing:0;
+  font-size:12.5px;font-weight:700;letter-spacing:0;line-height:1.2;
+  white-space:normal;overflow-wrap:anywhere;
 }
+
+.share-button{
+  gap:8px;padding:0 24px;border-radius:var(--btn-radius-pill);
+  font-size:14px;letter-spacing:.02em;
+}
+.share-button svg{width:20px;height:20px}
+
 .title-row{
   min-height:var(--btn-h-sm);
-  padding:6px 12px;
-  border:1px solid var(--btn-line);border-radius:var(--btn-radius-row);
-  background:var(--btn-bg);color:var(--btn-ink);
-  box-shadow:none;
-  font-size:12px;letter-spacing:0;white-space:normal;
+  padding:7px 12px;
+  border:1.5px solid var(--btn-line);border-radius:var(--btn-radius);
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+  font-size:12px;font-weight:650;letter-spacing:0;line-height:1.25;
+  white-space:normal;overflow-wrap:anywhere;
 }
 
 /* ---------- primary small (goal / set rows) ---------- */
 .q-claim,.ms-claim,.quest-bonus button{
   height:var(--btn-h-xs);min-height:var(--btn-h-xs);
   padding:0 var(--btn-pad-xs);
-  border:1px solid var(--btn-gold);border-radius:var(--btn-radius);
-  background:var(--btn-gold-soft);color:var(--btn-ink);
-  box-shadow:0 2px 0 var(--btn-gold);
-  font-size:11.5px;font-weight:700;letter-spacing:0;
+  border:1.5px solid var(--btn-gold);border-radius:var(--btn-radius-pill);
+  background:linear-gradient(180deg,#f9e3ae 0%,#efcb85 58%,#e3b96b 100%);
+  color:#2a1b06;
+  box-shadow:inset 0 1px 0 #fff8de,0 2px 0 #9c6d2a;
+  font-size:11.5px;font-weight:750;letter-spacing:0;line-height:1.15;
+  white-space:nowrap;
 }
 
 /* ---------- selected ---------- */
@@ -131,66 +207,97 @@
 #binderView .tier-filter .rarity[aria-pressed="true"],
 .title-row[aria-pressed="true"],
 .lang-item.on{
-  background:var(--btn-gold);border-color:var(--btn-gold);
-  color:var(--arc-card);box-shadow:none;
+  background:var(--btn-gold);border-color:#6e4715;
+  color:#fff8e8;box-shadow:inset 0 1px 0 #ffffff2e;
 }
-.title-row[aria-pressed="true"] .tr-state{color:var(--arc-card);opacity:.82}
+.title-row[aria-pressed="true"] .tr-state{color:#fff8e8;opacity:.82}
+#binderView .tier-filter .rarity[aria-pressed="true"]{transform:none}
 
 /* ---------- tabs / filters ---------- */
+#binderView .binder-tabs{
+  padding:4px;
+  border:1.5px solid var(--btn-line);border-radius:14px;
+  background:var(--btn-bg);box-shadow:var(--btn-shadow);
+}
 #binderView .binder-tabs button{
   height:32px;min-height:32px;padding:0 14px;
-  border:0;border-radius:var(--btn-radius-row);
+  border:0;border-radius:9px;
   background:transparent;color:var(--btn-ink-2);
-  box-shadow:none;font-size:12px;letter-spacing:0;
+  box-shadow:none;font-size:12px;font-weight:700;letter-spacing:0;
+  white-space:nowrap;
 }
 #binderView .tier-filter button,
 #binderView .tier-filter .rarity{
-  height:32px;min-height:32px;padding:0 16px;
-  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
+  height:34px;min-height:34px;padding:0 15px;
+  border:1.5px solid var(--btn-line);border-radius:var(--btn-radius-pill);
   background:var(--btn-bg);color:var(--btn-ink-2);
-  box-shadow:none;font-size:12px;letter-spacing:0;
-  transform:none;animation:none;
+  box-shadow:var(--btn-shadow);font-size:12px;letter-spacing:0;
+  transform:none;animation:none;white-space:nowrap;
+}
+
+/* Form controls that sit in the same rows as buttons share their outline so
+   the toolbar does not look half-finished. */
+#binderView .binder-search input,
+#binderView .binder-search select{
+  min-height:42px;
+  border:1.5px solid var(--btn-line);border-radius:10px;
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+}
+#binderView .binder-sort select{
+  min-height:38px;
+  border:1.5px solid var(--btn-line);border-radius:12px;
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+}
+#binderView .binder-sort:has(select[data-sorted]) select{
+  border-color:var(--btn-gold-2);background:#fff6db;
 }
 
 /* ---------- icon buttons ---------- */
 .icon-button,.index-button{
   width:var(--btn-h-sm);height:var(--btn-h-sm);padding:0;
-  border:1px solid var(--btn-line);border-radius:50%;
-  background:var(--btn-bg);color:var(--btn-ink);
+  border:1.5px solid var(--btn-line);border-radius:50%;
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--btn-ink);
   box-shadow:var(--btn-shadow);
 }
-.index-button{width:auto;padding:0 14px 0 11px;border-radius:var(--btn-radius)}
+.index-button{width:auto;padding:0 14px 0 11px;border-radius:var(--btn-radius-pill)}
 .result-bar .icon-button{width:var(--btn-h-sm);height:var(--btn-h-sm)}
 .binder-favorite{
-  width:32px;height:32px;padding:0;
-  border:1px solid var(--btn-line);border-radius:50%;
-  background:var(--btn-bg);color:var(--arc-seal);
+  width:34px;height:34px;padding:0;
+  border:1.5px solid var(--btn-line);border-radius:50%;
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--arc-seal);
   box-shadow:var(--btn-shadow);
 }
 .pager button{
   width:var(--btn-h-md);height:var(--btn-h-md);padding:0;
-  border:1px solid var(--btn-line);border-radius:50%;
-  background:var(--btn-bg);color:var(--btn-ink);
+  border:1.5px solid var(--btn-line);border-radius:50%;
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--btn-ink);
   box-shadow:var(--btn-shadow);
 }
 
 /* ---------- footer pills / home strips ---------- */
 .foot-pill{
   height:var(--btn-h-md);min-height:var(--btn-h-md);
-  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
-  background:var(--btn-bg);color:var(--btn-ink);
+  padding:0 13px 0 11px;
+  border:1.5px solid var(--btn-line);border-radius:var(--btn-radius-pill);
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--btn-ink);
   box-shadow:var(--btn-shadow);
   font-size:12px;letter-spacing:0;
 }
 .quest-strip{
-  min-height:32px;
+  min-height:34px;
   padding:5px 12px;
-  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
-  background:var(--btn-bg);
+  border:1.5px solid var(--btn-line);border-radius:var(--btn-radius-pill);
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
   box-shadow:var(--btn-shadow);
   font-size:11.5px;letter-spacing:0;
 }
-.quest-strip .qs-title{background:var(--btn-gold-soft);color:var(--btn-ink)}
+.quest-strip .qs-title{background:var(--btn-gold);color:#fff8e8}
 .pity-strip{
   height:auto;min-height:28px;
   padding:0 4px;
@@ -210,30 +317,128 @@
   letter-spacing:0;
 }
 
-/* ---------- market: shelf colour stays on the pack, the CTA does not ---------- */
+/* ---------- language picker ---------- */
+.lang-item{
+  min-height:46px;height:auto;padding:8px 8px;
+  border:1.5px solid var(--btn-line);border-radius:var(--btn-radius-pill);
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+  font-size:14px;font-weight:700;line-height:1.2;
+  letter-spacing:0;text-align:center;text-indent:0;
+  white-space:normal;overflow-wrap:anywhere;
+}
+.lang-list{align-items:stretch}
+.lang-item.on{box-shadow:none}
+
+/* ---------- market: shelf colour stays on the pack, not on the CTA ---------- */
+#marketView .offer .claim{
+  border:1.5px solid var(--btn-line);
+}
 #marketView .offer.free .claim,
 #marketView .offer.free.famous-offer .claim{
-  background:var(--btn-gold-soft);border-color:var(--btn-gold);
-  color:var(--btn-ink);box-shadow:0 2px 0 var(--btn-gold);
+  height:var(--btn-h-md);min-height:var(--btn-h-md);
+  padding:0 var(--btn-pad-md);
+  border:1.5px solid var(--btn-gold);border-radius:var(--btn-radius);
+  background:linear-gradient(180deg,#f9e3ae 0%,#efcb85 58%,#e3b96b 100%);
+  color:#2a1b06;box-shadow:var(--btn-shadow-raised);
+  font-size:13px;letter-spacing:0;
 }
+/* Shelf claims borrow the card's accent so they never wash out on top of it.
+   Normal shelves get warm gold; blue and purple shelves get their own tint. */
+#marketView .market-grid .offer.shelf-normal .claim:not(:disabled){
+  background:linear-gradient(180deg,#fff8e6 0%,#f4dfae 100%);
+  border-color:#b08a45;color:#3a2a10;
+  box-shadow:inset 0 1px 0 #fffdf6,0 2px 0 #c9a86a,0 5px 10px -8px #4a351a66;
+}
+#marketView .market-grid .offer.shelf-blue .claim:not(:disabled){
+  background:linear-gradient(180deg,#f1f7ff 0%,#cbdcf4 100%);
+  border-color:#7aa2d6;color:#102c50;
+  box-shadow:inset 0 1px 0 #fff,0 2px 0 #9bb9dc,0 5px 10px -8px #1b3a66aa;
+}
+#marketView .market-grid .offer.shelf-purple .claim:not(:disabled){
+  background:linear-gradient(180deg,#f7f0ff 0%,#dfccf6 100%);
+  border-color:#9d79c9;color:#341356;
+  box-shadow:inset 0 1px 0 #fff,0 2px 0 #b79bd8,0 5px 10px -8px #3b1a66aa;
+}
+#marketView .market-grid .offer.shelf-gold .claim:not(:disabled){
+  background:linear-gradient(180deg,#ffe9a6 0%,#efb73b 100%);
+  border-color:#a9772f;color:#3a2206;
+  box-shadow:inset 0 1px 0 #fff8,0 2px 0 #c08a2c,0 5px 10px -8px #6a4413aa;
+}
+
 #marketView .offer .claim:disabled,
 #marketView .offer.taken .claim,
 #marketView .offer.free.locked .claim,
+#marketView .offer.free.famous-offer.locked .claim,
 #marketView .offer.free.famous-offer .claim:disabled{
-  background:var(--btn-paper-2);border-color:var(--btn-line);
-  color:var(--btn-ink-2);box-shadow:none;
+  border:1.5px dashed #b7a17b;border-radius:var(--btn-radius);
+  background:var(--btn-disabled);color:var(--btn-disabled-ink);
+  box-shadow:none;opacity:1;cursor:default;
+}
+
+/* The reset timer is a status readout, not a button: keep it as quiet text so
+   it never competes with the claim actions. */
+#marketView .market-bar .market-timer{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:32px;margin:0;padding:0;
+  border:0;border-radius:0;
+  background:none;box-shadow:none;
+  color:#7a6a52;font-size:12.5px;font-weight:650;letter-spacing:0;
+}
+#marketView .market-bar .market-timer::before{color:#8a744f}
+#marketView .market-bar .market-timer b{color:#40331f;font-weight:750}
+
+/* ---------- footer nav ---------- */
+.shared-dock .entry{
+  color:var(--btn-ink-2);
+  background:none;border:0;
+}
+.shared-dock .entry .entry-icon{
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  border:1.5px solid var(--btn-line);
+  box-shadow:var(--btn-shadow);
+}
+.shared-dock .entry.selected{
+  color:#3a2a12;
+  background:linear-gradient(180deg,#f6e5c0,#f3e6cb);
+  border:0;border-bottom:2px solid var(--btn-gold);
+  box-shadow:inset 0 0 0 1px #d8bd8c;
+}
+.shared-dock .entry.selected .entry-icon{
+  color:#fff8e8;background:var(--btn-gold);border-color:#6e4715;
+  box-shadow:inset 0 1px 0 #ffffff2e,0 2px 0 #6e4715;
+}
+
+/* ---------- small in-page controls ---------- */
+.level-info{
+  width:22px;height:22px;min-width:22px;
+  border:1.5px solid var(--btn-gold);
+  color:var(--btn-gold);
+  background:transparent;
+}
+.level-info:hover{border-color:var(--btn-ink);color:var(--btn-ink)}
+.level-chest:focus-visible,.level-info:focus-visible,.tray-pack:focus-visible,
+.life-rank-trigger:focus-visible,.radar-label:focus-visible{
+  outline:2px solid var(--btn-gold);outline-offset:3px;
+}
+.tray-pack{border-radius:10px}
+.life-rank-trigger,.radar-label{border-radius:6px;transition:background var(--btn-t),color var(--btn-t)}
+@media(hover:hover){
+  .life-rank-trigger:hover,.radar-label:hover{background:#dcbd8424;color:var(--btn-ink)}
 }
 
 /* ---------- states ---------- */
 .primary:active,#levelDialog .lu-ok:active,.claim:active,.back:active,
-.batch-stop:active,.base-batch:active,.share-button:active,.title-row:active,
-.lang-item:active,.q-claim:active,.ms-claim:active,.quest-bonus button:active,
-.icon-button:active,.index-button:active,.binder-favorite:active,
-#binderView .binder-tabs button:active,
-#binderView .tier-filter button:active,
-.pager button:active,.foot-pill:active,.quest-strip:active{
-  transform:translateY(1px) scale(.99);
+.batch-stop:active,.base-batch:not(:disabled):active,.share-button:active,
+.title-row:active,.lang-item:active,.q-claim:active,.ms-claim:active,
+.quest-bonus button:active,.icon-button:active,.index-button:active,
+.binder-favorite:active,#binderView .binder-tabs button:active,
+#binderView .tier-filter button:active,.pager button:active,
+.foot-pill:active,.quest-strip:active,.t-claims .claim:active{
+  transform:translateY(1px);
 }
+.primary:active{box-shadow:inset 0 0 0 1px #d9b97a73,0 1px 0 var(--btn-gold)}
 
 .primary:focus-visible,#levelDialog .lu-ok:focus-visible,.claim:focus-visible,
 .back:focus-visible,.batch-stop:focus-visible,.base-batch:focus-visible,
@@ -242,32 +447,28 @@
 .icon-button:focus-visible,.index-button:focus-visible,.binder-favorite:focus-visible,
 #binderView .binder-tabs button:focus-visible,
 #binderView .tier-filter button:focus-visible,
-.pager button:focus-visible,.foot-pill:focus-visible,.quest-strip:focus-visible{
+.pager button:focus-visible,.foot-pill:focus-visible,.quest-strip:focus-visible,
+.shared-dock .entry:focus-visible,.pity-strip:focus-visible,.trophy-banner:focus-visible,
+.t-claims .claim:focus-visible{
   outline:2px solid var(--btn-gold);outline-offset:2px;
 }
 
-.claim:disabled,.back:disabled,.batch-stop:disabled,.base-batch:disabled,
-.share-button:disabled,.title-row:disabled,.lang-item:disabled,
+.primary:disabled,#levelDialog .lu-ok:disabled,.claim:disabled,.back:disabled,
+.batch-stop:disabled,.share-button:disabled,.title-row:disabled,.lang-item:disabled,
 .q-claim:disabled,.ms-claim:disabled,.quest-bonus button:disabled,
 .icon-button:disabled,.index-button:disabled,.binder-favorite:disabled,
-.pager button:disabled,.foot-pill:disabled,.quest-strip:disabled{
-  background:var(--btn-paper-2);border-color:var(--btn-line);
-  color:var(--btn-ink-2);box-shadow:none;
+.pager button:disabled,.foot-pill:disabled,.quest-strip:disabled,
+.shared-dock .entry:disabled,.t-claims .claim:disabled{
+  background:var(--btn-disabled);border:1.5px dashed #b7a17b;
+  color:var(--btn-disabled-ink);box-shadow:none;
   transform:none;filter:none;opacity:1;cursor:default;
 }
 .pager button:disabled,.icon-button:disabled,.index-button:disabled{opacity:.45}
-#marketView .offer .claim:disabled,
-#marketView .offer.taken .claim,
-#marketView .offer.free.locked .claim,
-#marketView .offer.free.famous-offer .claim:disabled{
-  opacity:1;
-}
 
 @media(hover:hover){
   .claim:not(:disabled):not(.t-double):hover,
   .back:not(:disabled):hover,
   .batch-stop:not(:disabled):hover,
-  .base-batch:not(:disabled):hover,
   .share-button:not(:disabled):hover,
   .title-row:not([aria-pressed="true"]):not(:disabled):hover,
   .lang-item:not(.on):not(:disabled):hover,
@@ -279,34 +480,50 @@
   .pager button:not(:disabled):hover,
   .foot-pill:not(:disabled):hover,
   .quest-strip:not(:disabled):hover,
-  #dialog .share-actions .claim:not([data-gift="claim"]):not([data-gift="confirm"]):not([data-past]):not(:disabled):hover,
-  #dialog .save-actions .claim:not(#archiveRead):not(#archiveConfirm):not(:disabled):hover,
+  .shared-dock .entry:not(.selected):hover,
   #dialog .save-actions .archive-action:not(:disabled):hover,
-  #marketView .market-grid .claim:not(:disabled):hover{
-    background:var(--btn-bg-hover);border-color:var(--btn-gold-soft);
+  #marketView .market-grid .claim:not(:disabled):hover,
+  .t-claims .claim:not(:disabled):hover{
+    background:var(--btn-bg-hover);border-color:var(--btn-gold-2);
   }
 
   #binderView .binder-tabs button[aria-pressed="true"]:hover,
   #binderView .tier-filter button[aria-pressed="true"]:hover,
   .title-row[aria-pressed="true"]:hover,
-  .lang-item.on:hover{filter:brightness(1.04)}
+  .lang-item.on:hover{filter:brightness(1.05)}
 
   .primary:hover,
   #levelDialog .lu-ok:hover,
   .q-claim:not(:disabled):hover,
   .ms-claim:not(:disabled):hover,
   .quest-bonus button:not(:disabled):hover,
+  #baseBatchButton:not(:disabled):hover,
   #dialog .share-actions .claim[data-gift="claim"]:hover,
   #dialog .share-actions .claim[data-gift="confirm"]:hover,
   #dialog .share-actions .claim[data-past]:hover,
   #dialog .save-actions #archiveRead:hover,
   #dialog .save-actions #archiveConfirm:hover,
-  #marketView .offer.free .claim:hover,
-  #marketView .offer.free.famous-offer .claim:hover{
-    background:var(--btn-gold-soft);border-color:var(--btn-gold);
-    filter:brightness(1.03);
+  #marketView .offer.free .claim:not(:disabled):hover,
+  #marketView .offer.free.famous-offer .claim:not(:disabled):hover{
+    background:linear-gradient(180deg,#fbe9bd 0%,#f3d494 58%,#e9c47a 100%);
+    border-color:var(--btn-gold);
+    filter:brightness(1.02);
   }
 }
 
 /* Arabic and CJK read better without tracking. */
 :lang(zh) button,:lang(zh-Hant) button,:lang(ja) button,:lang(ko) button,:lang(ar) button{letter-spacing:0}
+
+@media(max-width:360px){
+  .primary{padding-inline:48px;font-size:13px}
+  .primary .lead{left:14px}
+  .primary .arrow{right:6px;width:34px;height:34px}
+  .claim,#marketView .market-grid .claim{padding-inline:12px}
+  .base-batch,#baseBatchButton{min-width:112px;padding-inline:18px;font-size:12.5px}
+  .lang-item{font-size:14px;padding-inline:10px}
+  .foot-pill{padding-inline:9px;font-size:11px}
+  .shared-dock .home-foot .counter{font-size:10px;letter-spacing:0;line-height:1.2;white-space:nowrap}
+}
+
+[dir="rtl"] .primary .lead{left:auto;right:18px}
+[dir="rtl"] .primary .arrow{right:auto;left:8px}

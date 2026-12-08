@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-native/
 .dist-*/
+build/
 
 # Local configuration and generated files
 .env
@@ -12,8 +13,10 @@ Thumbs.db
 100bcards-save-*.json
 100bcards-save-*.txt
 
-# Local research sources (generated data is committed, the raw database is not)
-latest_ZZZ_tables.db
+# Local research datasets (generated card data is committed, raw datasets are not)
+datasets/*
+!datasets/README.md
+__pycache__/
 
 # Android build outputs and signing material
 *.apk

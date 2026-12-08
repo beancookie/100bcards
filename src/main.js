@@ -10,6 +10,13 @@
   } catch (error) {
     console.warn('Native bridge could not start', error);
   }
+  try {
+    const { initCatalog } = await import('./data/catalog.js');
+    await initCatalog();
+  } catch (error) {
+    console.error('Card data could not be loaded', error);
+    throw error;
+  }
   await import('./game.js');
   const { initDialogGestures } = await import('./game/dialog-gestures.js');
   initDialogGestures();

@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "source": "English Wikipedia People Dataset (datasets/english_wikipedia_people_*.ndjson)",
+  "license": "CC BY-SA 3.0",
+  "wikidata": "CC0 1.0",
+  "idBase": 200000000000,
+  "selection": {
+    "diedBefore": 1900,
+    "minCharacters": 2000,
+    "maxAge": 122,
+    "includeChina": false,
+    "dedupe": "wikidata QID",
+    "skipCuratedQids": true,
+    "merit": "article characters: top 5% = 3, next 20% = 2, rest = 1"
+  },
+  "input": [
+    {
+      "file": "english_wikipedia_people_0.ndjson",
+      "bytes": 5368712726,
+      "lines": 454501,
+      "seconds": 150.5
+    },
+    {
+      "file": "english_wikipedia_people_1.ndjson",
+      "bytes": 5368713724,
+      "lines": 454795,
+      "seconds": 131.5
+    },
+    {
+      "file": "english_wikipedia_people_2.ndjson",
+      "bytes": 5368720211,
+      "lines": 396285,
+      "seconds": 151.8
+    },
+    {
+      "file": "english_wikipedia_people_3.ndjson",
+      "bytes": 5142120995,
+      "lines": 254404,
+      "seconds": 134.2
+    }
+  ],
+  "lines": 1559985,
+  "output": 80010,
+  "meritThresholds": {
+    "ssrCharacters": 28537,
+    "srCharacters": 11423,
+    "ssrCount": 4000,
+    "srCount": 16004,
+    "rCount": 60006
+  },
+  "merits": {
+    "1": 60006,
+    "2": 16004,
+    "3": 4000
+  },
+  "regions": {
+    "东亚": 1853,
+    "东南亚": 863,
+    "东非": 257,
+    "北非": 493,
+    "南亚": 1752,
+    "大洋洲": 467,
+    "欧洲": 52919,
+    "美洲": 18342,
+    "西亚": 2936,
+    "西非": 128
+  },
+  "categories": {
+    "0": 5112,
+    "1": 497,
+    "2": 4288,
+    "3": 4877,
+    "4": 2816,
+    "5": 6288,
+    "6": 56132
+  },
+  "centuries": {
+    "-3300": 1,
+    "-2500": 1,
+    "-2300": 1,
+    "-1900": 1,
+    "-1800": 1,
+    "-1600": 1,
+    "-1500": 2,
+    "-1400": 5,
+    "-1300": 1,
+    "-1200": 3,
+    "-1100": 1,
+    "-1000": 6,
+    "-900": 11,
+    "-800": 12,
+    "-700": 18,
+    "-600": 26,
+    "-500": 32,
+    "-400": 55,
+    "-300": 76,
+    "-200": 60,
+    "-100": 158,
+    "0": 137,
+    "100": 70,
+    "200": 86,
+    "300": 150,
+    "400": 135,
+    "500": 216,
+    "600": 348,
+    "700": 280,
+    "800": 331,
+    "900": 419,
+    "1000": 649,
+    "1100": 975,
+    "1200": 1356,
+    "1300": 1811,
+    "1400": 2014,
+    "1500": 4150,
+    "1600": 7705,
+    "1700": 10256,
+    "1800": 48450
+  },
+  "skipped": {
+    "after_cutoff": 432661,
+    "bad_age": 502,
+    "china": 1677,
+    "curated_qid": 2209,
+    "duplicate_qid": 797,
+    "fictional": 2,
+    "no_born_died": 1024533,
+    "no_qid": 2202,
+    "no_region": 1526,
+    "non_person_type": 615,
+    "short_article": 2366,
+    "topic_article": 12,
+    "unparsed_date": 10108
+  }
+}

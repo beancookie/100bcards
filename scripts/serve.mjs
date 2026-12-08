@@ -7,6 +7,7 @@ import { projectRoot, runtimePath } from './project.mjs';
 const contentTypes = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.bin': 'application/octet-stream',
 };
 
 export function createStaticServer(root = projectRoot) {

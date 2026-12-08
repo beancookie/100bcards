@@ -15,6 +15,11 @@
     "android:aab": "node scripts/build-android.mjs release aab",
     "preview": "node scripts/serve.mjs --dist",
     "smoke": "node scripts/smoke.mjs",
+    "data:wiki": "node scripts/build-world-people.mjs",
+    "data:cbdb": "node scripts/build-cbdb.mjs",
+    "data:build": "node scripts/pack-cards.mjs",
+    "data:check": "node scripts/check-cards.mjs",
+    "data:all": "npm run data:wiki && npm run data:build",
     "sync:android": "npm run build:native && cap sync android",
     "sync:ios": "npm run build:native && cap sync ios"
   },
@@ -35,6 +40,8 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "he": "^2.0.0",
+    "opencc-js": "^1.4.2",
     "puppeteer-core": "^26.0.0"
   }
 }

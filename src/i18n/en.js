@@ -1,6 +1,6 @@
 export function register(I18N, WISH_CALLS) {
 I18N.en={ready:true,words:{
-  '1000亿':'1 in\u00a0','分之一':'100 Billion','1000亿分之一':'1 in 100 Billion','从地球历史上的所有人类中抽一个！':'Draw one of every human who ever lived!',
+  '人类群星':'Starry Hours','闪耀时':' of Humanity','人类群星闪耀时':'Starry Hours of Humanity','从历史长河中，抽出一段闪耀的人生':'Draw a shining life from the river of history.',
   '图鉴':'Collection','奖杯':'Trophies','市场':'Market','礼物':'Gifts','已开启':'Opened','包':'packs',
   '返回':'Back','返回开包':'Back','返回图鉴':'Collection','分享':'Share','下一包':'Next pack','下一张':'Next card','刷新':'Refresh',
   '全部':'All','已收藏':'Favorites','收藏':'Favorite','取消收藏':'Unfavorite','升级':'Level up','游戏菜单':'Game menu','关闭音效':'Sound off','开启音效':'Sound on',
@@ -39,7 +39,7 @@ I18N.en={ready:true,words:{
   g_eras:'$1 people from each of five eras',g_old:'$1 people born before 5000 BC',g_now:'$1 people born after 1950',g_roles:'$1 different jobs',g_elders:'$1 people who lived past 80',
   g_century:'$1 people who lived past 100',g_babies:'$1 people under 1 year old',g_talents:'$1 different talents',g_gifted:'$1 cards with 3+ talents',g_genius:'$1 talents of SSR or above',
   g_peak:'$1 cards with an SSR attribute',g_hex:'$1 cards with all six attributes 60+',g_attr:'$1 cards with $2 at R',g_kinds:'Open $1 kinds of packs',g_ten:'Open $1 ten-card packs',
-  g_gold:'Open $1 Gold Packs',g_blue:'Open $1 rare-type packs',g_twin:'2+ SR in one pack, $1 times',g_hot:'R or better in $1 packs in a row',g_dry:'Only N in $1 packs in a row',
+  g_gold:'Open $1 Gold Packs',g_blue:'Open $1 rare-type packs',g_twin:'2+ SR in one pack, $1 times',g_hot:'SR or better in $1 packs in a row',g_dry:'Only R in $1 packs in a row',
   g_night:'Open $1 packs between 0 and 5 am',g_dawn:'Open $1 packs between 5 and 8 am',g_streak:'Open packs $1 days in a row',g_market:'Claim $1 packs at the Market',g_refresh:'Refresh the shelf $1 times',
   g_past:'Recall $1 past lives',g_namesake:'Find $1 namesakes',g_fav:'Favorite $1 cards',g_shares:'Share $1 cards',g_gifts:'Claim $1 gifts',g_total:'Earn $1 trophies',expGain:'$1 exp+$2',pastOf:'$1 in a past life:',
 }};
@@ -307,6 +307,7 @@ Object.assign(I18N.en.words,{
   "已复制存档。": "Save copied.",
   "已选中存档，请长按复制。": "Save selected. Press and hold to copy.",
   "请换一个名字。": "Please choose a different name.",
+  "历史记录中没有找到这个名字，请换一个。": "No one by that name is in the historical record. Please try another name.",
   "语言包加载失败，请重试。": "Could not load this language. Please try again."
 });
 Object.assign(I18N.en.pats,{
