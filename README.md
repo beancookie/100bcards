@@ -133,3 +133,16 @@ scripts/                本地服务器、构建、图标生成及冒烟测试�
 ```
 
 主题样式在游戏样式之后加载。人物数据及来源说明位于 `src/data/history.js`；语言包按需加载，已加载的语言在当前页面内复用；非中文语言同时加载英文作为缺词回退。
+
+## 数据来源
+
+世界历史人物与来源说明位于 `src/data/history.js`。中国历史人物卡来自 **China Biographical Database Project (CBDB)**（哈佛大学），按 CC BY-NC-SA 4.0 许可使用；派生数据位于 `src/data/cbdb.js`，文件名中的简体/繁体姓名由 OpenCC 在构建时生成。
+
+CBDB 原始数据库体积很大，不纳入版本库。需要重新生成时，把 `latest_ZZZ_tables.db` 放在项目根目录，然后运行：
+
+```bash
+python -m pip install opencc-python-reimplemented
+python scripts/build_cbdb.py
+```
+
+脚本只保留生卒年完整、曾任官职、卒年不晚于 1912 年且有籍贯记载的人物，并自动去重。生成文件的注释保留了来源与许可信息；分发时请保留署名并以相同许可共享派生数据。

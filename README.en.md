@@ -129,3 +129,16 @@ scripts/                Server, build, icon generation, and smoke test scripts
 ```
 
 Theme styles load after the game styles. Character data and source notes are in `src/data/history.js`. Language catalogs load on demand and are reused during the current page session. Non-Chinese languages also load English as a fallback for missing translations.
+
+## Data sources
+
+World-history character data and source notes live in `src/data/history.js`. Chinese historical cards are derived from the **China Biographical Database Project (CBDB)** at Harvard University and are used under CC BY-NC-SA 4.0. The derived rows are in `src/data/cbdb.js`; OpenCC generates the simplified and traditional name forms at build time.
+
+The raw CBDB SQLite snapshot is large and is not committed. To rebuild the data, place `latest_ZZZ_tables.db` in the project root and run:
+
+```bash
+python -m pip install opencc-python-reimplemented
+python scripts/build_cbdb.py
+```
+
+The script keeps people with complete birth and death years, an office record, a death year no later than 1912, and a recorded hometown, then removes duplicates. The generated file keeps its source and license header. If you redistribute the generated data, preserve the attribution and share it under the same license.

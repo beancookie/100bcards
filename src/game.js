@@ -6,8 +6,9 @@ import { DAILY_QUESTS, WEEKLY_QUESTS, QUEST_BY_ID, DAILY_BONUS, WEEKLY_BONUS, da
 import { goalCopy } from './i18n/goals.js';
 import { createGameAudio } from './game/audio.js';
 import { createLevelWeights, LEVEL_CELLS, LEVEL_CHARGE, LEVEL_REFERENCE } from './game/level-rules.js';
-import { CHIANG_ID, BUFFETT_ID } from './game/constants.js';
+import { CHIANG_ID, BUFFETT_ID, MUSK_ID } from './game/constants.js';
 import { HISTORICAL_ROWS_ALL, RETIRED_HISTORICAL_IDS, HISTORICAL_FAME_ORDER_ALL, HISTORICAL_OCCUPATION_NAMES, HISTORICAL_OCCUPATION_CODES_ALL, HISTORICAL_OCCUPATIONS, HISTORICAL_PROFILES, HISTORICAL_TALENT_FIXES, HISTORICAL_WISH_FIXES, HISTORICAL_WISH_REPLACEMENTS, HISTORICAL_EDITORIAL_TALENTS } from './data/history.js';
+import { CBDB_ROWS } from './data/cbdb.js';
 import { NL_TOK, NL_HAN, NL_LOCAL, NL_EARLY, S2T, S2T_PHRASES, S2T_NAME } from './data/names.js';
 import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS, REGIONAL_RESERVES } from './data/generation.js';
 import { createLanguageLoader } from './i18n/loader.js';
@@ -115,19 +116,27 @@ const randomFor = (id, salt = 0) => {
 const HISTORICAL_BONUS=99;
 const PRESENT_MONTH=2026*12+10;
 const HISTORICAL_CATEGORIES=['科学家','哲学家','国家或政府首脑','将领','大臣','宗教人物','其他历史名人'];
-// Only people whose whole life is known: the living are left out.
+// Historical people keep their original row order: the living are included too,
+// so a few modern figures can still be drawn at their current age.
 
 
-const supportedPersonId=id=>id===BUFFETT_ID||(id>=1&&id<=TOTAL);
-const HISTORICAL_ROWS=HISTORICAL_ROWS_ALL.filter(row=>row[7]!==null);
+const supportedPersonId=id=>id===BUFFETT_ID||id===MUSK_ID||(id>=1&&id<=TOTAL)||historicalById.has(id);
+const HISTORICAL_ROWS=HISTORICAL_ROWS_ALL.slice();
 HISTORICAL_ROWS.push([88202537867,"蒋介石",3,"统帅",22653,10,31,23703,4,"中国","东亚","CN",0,0,"Q16574",[[214,637,4],[203,873,4],[190,18427,3],[211,53681,3],[215,2137486,2],[217,3864219,2],[86,103728451,1],[78,257913682,1]],"Chiang Kai-shek",65,42]);
 HISTORICAL_OCCUPATIONS.set(CHIANG_ID,'MILITARY PERSONNEL');
 HISTORICAL_ROWS.push([BUFFETT_ID,"沃伦·巴菲特",6,"投资家",23167,8,30,24323,12,"美国","美洲","US",0,0,"Q47213",[],"Warren Buffett",52,75,1]);
 HISTORICAL_OCCUPATIONS.set(BUFFETT_ID,'BUSINESSPERSON');
+HISTORICAL_ROWS.push([MUSK_ID,"埃隆·马斯克",6,"企业家",23657,6,28,null,0,"南非","东非","ZA",0,0,null,[],"Elon Musk",62,72,null,"埃隆·马斯克",3,"BUSINESSPERSON"]);
+HISTORICAL_OCCUPATIONS.set(MUSK_ID,'BUSINESSPERSON');
 const HISTORICAL_OCCUPATION_CODES=HISTORICAL_OCCUPATION_CODES_ALL.filter((_,i)=>HISTORICAL_ROWS_ALL[i][7]!==null);
 const HISTORICAL_FAME_ORDER=HISTORICAL_FAME_ORDER_ALL.filter(id=>HISTORICAL_ROWS.some(row=>row[0]===id));
 HISTORICAL_FAME_ORDER.push(CHIANG_ID);
 const historicalById=new Map(HISTORICAL_ROWS.map(row=>[row[0],row]));
+// CBDB rows are an additional historical pool. They stay out of the startup
+// snapshot tiers and the famous/UR pools; drawCbdbCandidate() reads them directly.
+for(const row of CBDB_ROWS)historicalById.set(row[0],row);
+const CBDB_HANT=new Map(CBDB_ROWS.map(row=>[row[1],row[20]]));
+const CBDB_HANT_NAMES=new Set(CBDB_ROWS.map(row=>row[20]));
 const retiredHistoricalIds=new Set(RETIRED_HISTORICAL_IDS);
 const DRAW_WEIGHT=TOTAL+HISTORICAL_BONUS*HISTORICAL_ROWS.length;
 function idForTicket(ticket){
@@ -471,7 +480,7 @@ function correctedHistoricalWish(id,historical,age,year,wish){
 
 
 function curatedTalents(talents) {
-  return talents.map(([name,rank,fromAge]) => ({
+  return (talents??[]).map(([name,rank,fromAge]) => ({
     i:ABILITY_INDEX_BY_NAME.get(name), rank, tier:tierForRank(rank), fromAge,
   }));
 }
@@ -811,11 +820,13 @@ function historicalIdentity(row){
   if(region==='欧洲')profile=birth<600?'mediterranean':'europe';
   if(country==='EG'&&birth<650)profile=birth<-330?'egypt':'nileLate';
   if(country==='US'||country==='CA'||country==='AU'||country==='NZ')profile='north';
-  const life=deathMonth===null?null:Math.max(1,deathMonth-birthMonth-(deathDay!==undefined&&deathDay<birthDay?1:0));
-  const maxAge=life===null?Math.max(0,Math.min(PRESENT_MONTH-birthMonth,59*12)):life-1;
+  const life=deathMonth===null?null:Math.max(1,deathMonth-birthMonth-(deathDay!==undefined&&deathDay!==null&&deathDay<birthDay?1:0));
+  const maxAge=life===null?Math.max(0,PRESENT_MONTH-birthMonth):life-1;
   const historical={
     category:HISTORICAL_CATEGORIES[categoryIndex],categoryIndex,title:plainTitle(title),originalName,qid,country,birthDetail,birthDay,deathDetail,looksEstimate,happyEstimate,
-    occupation:HISTORICAL_OCCUPATIONS.get(id),
+    occupation:row[22]??HISTORICAL_OCCUPATIONS.get(id),
+    nameHant:row[20]??null,
+    cbdb:row[21]!==undefined,
   };
   historical.tags=curatedTalents(HISTORICAL_EDITORIAL_TALENTS[id])
     .sort((a,b)=>a.rank-b.rank);
@@ -917,7 +928,7 @@ function famousMerit(id){
   if(id===CHIANG_ID||id===BUFFETT_ID)return 4;
   if(famousMeritCache.has(id))return famousMeritCache.get(id);
   const row=historicalById.get(id),order=famousOrder(id);
-  let m=row?FAMOUS_MERIT_BY_NAME[row[16]]:undefined;
+  let m=row?(row[21]??FAMOUS_MERIT_BY_NAME[row[16]]):undefined;
   if(m===undefined&&row){const cat=row[2];m=/^Pope /.test(row[16])?2:cat===4?2:cat===2?(order<600?3:2):cat===3?(order<1000?3:2):3;}
   m??=3;famousMeritCache.set(id,m);return m;
 }
@@ -1046,6 +1057,15 @@ const historicalFame=new Map(HISTORICAL_FAME_ORDER.map((id,i)=>[
   id,i<HISTORICAL_FAME_UR?i+1:RARITIES[4].threshold+i-HISTORICAL_FAME_UR+1,
 ]));
 historicalFame.set(BUFFETT_ID,937);
+// CBDB people are not in HISTORICAL_FAME_ORDER. Give them a deterministic fame
+// rank inside their own rarity band so the fame attribute is always defined.
+function cbdbFameRank(id,merit){
+  const r=randomFor(id,0x61c88647)();
+  if(merit>=4)return 1+Math.floor(r*999);
+  if(merit===3)return 1001+Math.floor(r*98_999);
+  if(merit===2)return 100_001+Math.floor(r*9_899_000);
+  return 10_000_001+Math.floor(r*989_000_000);
+}
 const percentileOfRank=rank=>(TOTAL-rank)*100/TOTAL;
 const rankForPercentile=pct=>clamp(Math.round(TOTAL*(1-pct/100)),1,TOTAL);
 const tierForRank=rank=>lastIndexWhere(RARITIES,rarity=>rank<=rarity.threshold);
@@ -1212,7 +1232,7 @@ function historicalAttributes(identity,age){
     const list=ATTRIBUTES.map(({name},i)=>{
       if(i===3){
         // Historically curated profiles share the original fame rankings.
-        const rank=identity.id===CHIANG_ID?rankForScore(169):historicalFame.get(identity.id);
+        const rank=identity.id===CHIANG_ID?rankForScore(169):historicalFame.get(identity.id)??cbdbFameRank(identity.id,famousMerit(identity.id));
         return {name,rank,scoreRank:rank,score:scoreForRank(rank),tier:tierForRank(rank),
           basis:HISTORICAL_ATTRIBUTE_BASIS[i],source:null};
       }
@@ -1256,7 +1276,7 @@ function historicalAttributes(identity,age){
   const happy=happyEstimate??clamp(50+(years===null?0:(years-contemporaryLife)*.25)-(years!==null&&years<35?10:0)+jitter(0x4a17,24),15,85);
   const looks=looksEstimate??clamp(52+jitter(0x10c5,28)+(birth>=1900&&['ACTOR','SINGER','DANCER'].includes(occupation)?16:0),25,88);
   const scores=[body,custom.mind??mind,happy,0,age>=16*12?(custom.looks??looks):clamp(looks,30,70),Math.min(custom.luck??luck,luckCap(life))];
-  const raw=scores.map((score,i)=>i===3?historicalFame.get(id):rankForScore(Math.floor(score)));
+  const raw=scores.map((score,i)=>i===3?(historicalFame.get(id)??cbdbFameRank(id,merit)):rankForScore(Math.floor(score)));
   // Intellect and physique cannot sit far below the talents that depend on them.
   for(const [slot,set,material] of [[1,MIND_TALENTS,tags],[0,BODY_TALENTS,bodyTags]]){
     const ranks=material.filter(tag=>set.has(tag.i)&&tag.tier===4).map(tag=>tag.rank).sort((a,b)=>a-b);
@@ -3418,6 +3438,10 @@ for(const [id] of HISTORICAL_ROWS){
 }
 const drawFamousPack=createFamousDraw(HISTORICAL_TIERS,retiredHistoricalIds,birthGroup,snapshot);
 const HISTORICAL_TIER_MASS=HISTORICAL_TIERS.map(pool=>pool.reduce((sum,[weight])=>sum+weight,0));
+// CBDB cards are drawn from their own pool and never enter HISTORICAL_TIERS,
+// so the startup snapshot pass and the famous/UR pools stay exactly as before.
+const CBDB_TIERS=Array.from({length:RARITIES.length},()=>[]);
+for(const row of CBDB_ROWS)CBDB_TIERS[row[21]].push(row);
 function historicalStage(identity,age){
   let start=0;
   for(const boundary of historicalAgeBoundaries(identity))if(boundary<=age)start=boundary;
@@ -3427,6 +3451,22 @@ function historicalStage(identity,age){
 // The same person at a different age is a different card and can be collected again.
 function ownedHistoricalStages(keys){
   return new Set(Array.isArray(keys)?keys.filter(validKey):[]);
+}
+// A CBDB person is drawn at a random lived age inside the pack's age range.
+function drawCbdbCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random}={}){
+  const pool=CBDB_TIERS[tier];
+  if(!pool?.length)return null;
+  for(let n=0;n<80;n++){
+    const identity=identityOf(pool[Math.floor(rng()*pool.length)][0]);
+    if(groups&&!groups.includes(birthGroup(identity)))continue;
+    const min=ageRange?Math.max(0,ageRange[0]):0;
+    const max=ageRange?Math.min(identity.maxAge,ageRange[1]):identity.maxAge;
+    if(min>max)continue;
+    const person=snapshot(identity,min+Math.floor(rng()*(max-min+1)));
+    if(person.tier!==tier||owned.has(personKey(person))||!accepts(person))continue;
+    return person;
+  }
+  return null;
 }
 function drawNamedCandidate(tier,weights,owned=new Set(),groups=null){
   if(!weights[tier]||!HISTORICAL_TIER_MASS[tier])return null;
@@ -3658,7 +3698,7 @@ function validDramaQueue(keys){
 function requiredDrama(state){
   return Math.max(0,...state.targets.map((target,i)=>state.left[i]===1?target:0));
 }
-function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames=new Set(),owned=new Set(),groups=null,keepUR=false){
+function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames=new Set(),owned=new Set(),groups=null,keepUR=false,cbdbChance=0){
   if(!weights.some(w=>w>0))weights=[1,0,0,0,0];
   const tier=rollCardTier(weights);
   const minimum=requiredDrama(state);
@@ -3666,6 +3706,10 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
   const named=tier===4?drawHistoricalUR(owned,{groups,allowOutside:keepUR}):drawNamedCandidate(tier,weights,owned,groups);
   const queue=state.queue.slice();
   if(named)queue.push(personKey(named));
+  if(cbdbChance&&tier>0&&tier<4&&!named&&(!groups||groups.includes(3))&&Math.random()<cbdbChance){
+    const person=drawCbdbCandidate(tier,{groups,owned,accepts:p=>!recentNames.has(p.name)&&dramaScore(p)>=minimum});
+    if(person)return {person:availableWish(person,new Set(seenWishes.slice(-RECENT_WISH_LIMIT))),queue};
+  }
   for(const [i,key] of queue.entries()){
     const person=loadPerson(key);
     if(person.tier!==tier||owned.has(personKey(person))||groups&&!groups.includes(birthGroup(person)))continue;
@@ -3680,7 +3724,7 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
   }
   if(tier===4){
     if(named)return {person:named,queue:queue.filter(key=>key!==personKey(named))};
-    return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<4?w:0),recentNames,owned,groups);
+    return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<4?w:0),recentNames,owned,groups,false,cbdbChance);
   }
   const seen=new Set(seenWishes.slice(-RECENT_WISH_LIMIT));
   const preferred=minimum||(Math.random()<.48?2:0);
@@ -3713,7 +3757,7 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
     }
   }
   if(!reserve.length){
-    if(tier>0)return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<tier?w:0),recentNames,owned,groups);
+    if(tier>0)return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<tier?w:0),recentNames,owned,groups,keepUR,cbdbChance);
     const safetyPool=REGIONAL_RESERVES[0][group].flat();
     const person=loadPerson(safetyPool[Math.floor(Math.random()*safetyPool.length)]);
     return {person:availableWish(person,seen),queue};
@@ -3728,7 +3772,7 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
       if(p.life!==null){const late=snapshot(p,p.maxAge);if(late.tier===tier&&dramaScore(late)>=minimum&&!owned.has(personKey(late)))return {person:availableWish(late,seen),queue};}
     }
     // A small region may hold no such card at this tier; the promised drama comes first, from the tier below.
-    if(tier>1)return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<tier?w:0),recentNames,owned,groups);
+    if(tier>1)return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<tier?w:0),recentNames,owned,groups,keepUR,cbdbChance);
   }
   const start=Math.floor(Math.random()*reserve.length);
   const first=loadPerson(reserve[start]);
@@ -4051,6 +4095,8 @@ const S2T_CACHE=new Map();
 let S2T_FAMOUS=null;
 function toHant(s){
   let out=S2T_CACHE.get(s);if(out!==undefined)return out;
+  if(typeof CBDB_HANT_NAMES!=='undefined'&&CBDB_HANT_NAMES.has(s))return s;
+  if(typeof CBDB_HANT!=='undefined'){const hant=CBDB_HANT.get(s);if(hant){S2T_CACHE.set(s,hant);return hant;}}
   S2T_FAMOUS??=new Set(typeof HISTORICAL_ROWS!=='undefined'?HISTORICAL_ROWS.map(r=>r[1]):[]);
   if(NAME_LATIN.has(s)||S2T_FAMOUS.has(s)){out='';for(const ch of s)out+=S2T_NAME[ch]??S2T[ch]??ch;}
   else{
@@ -4671,7 +4717,8 @@ function nameOf(p){
     const [given,family]=p.name.split('·');
     if(family)return family+given;
   }
-  if(LANG==='ja'&&p.historical&&/^(CN|JP|KR|KP|TW|HK|MO)$/.test(p.historical.country))return toHant(p.name);
+  if(LANG==='ja'&&p.historical&&/^(CN|JP|KR|KP|TW|HK|MO)$/.test(p.historical.country))return p.historical.nameHant??toHant(p.name);
+  if((LANG==='zh-Hant'||LANG==='ja')&&p.historical?.nameHant)return p.historical.nameHant;
   return !LANG.startsWith('zh')&&p.historical?historicalById.get(p.id)?.[16]??p.name:p.name;
 }
 function renderPerson(p,source,animate=false,cue=null){
@@ -4806,8 +4853,20 @@ function filterAges(f,identity,many){
   if(f.age){const lo=f.age[0],hi=Math.min(f.age[1],identity.maxAge);return Array.from({length:many?4:1},()=>lo+Math.floor(Math.random()*(hi-lo+1)));}
   return many?[.3,.5,.7,.9].map(k=>Math.floor(identity.maxAge*k)):[Math.floor(Math.random()*(identity.maxAge+1))];
 }
-function drawFiltered(kind,weights,lv,keepUR){
+// CBDB is an extra named pool for the base, region and themed packs, plus the
+// China pack. It never enters the famous pack, the rare packs or the UR pool.
+const CBDB_PACKS=new Set(['base','africa','asia','europe','americas','oceania','cn','cnRare','ancient','antiquity','medieval','earlymodern','modern','kid','youth','elder','women','men','genius','beauty','lucky','strong','happy','warrior']);
+function cbdbChance(key){
+  const base=String(key).split(':')[0];
+  if(!CBDB_PACKS.has(base))return 0;
+  if(base==='cn'||base==='cnRare')return .3;
+  if(base==='asia')return .16;
+  if(base==='base')return .1;
+  return .12;
+}
+function drawFiltered(key,kind,weights,lv,keepUR){
   const f=kind.filter,owned=ownedHistoricalStages(save.keys),fits=p=>!f.test||f.test(p),tries=f.test||f.age?9000:60000;
+  const cbdb=Math.random()<cbdbChance(key);
   for(let tier=rollCardTier(weights);tier>=0;tier--){
     if(tier===4){
       const person=drawHistoricalUR(owned,{
@@ -4817,6 +4876,10 @@ function drawFiltered(kind,weights,lv,keepUR){
       if(person)return person;
       if(!kind.weights.slice(0,tier).some(Boolean))break;
       continue;
+    }
+    if(cbdb&&tier>0){
+      const person=drawCbdbCandidate(tier,{owned,ageRange:f.age,accepts:p=>fits(p)&&filterAccepts({...f,profiles:null,places:null},p)&&(!f.countries||f.countries.includes(p.historical.country))});
+      if(person)return person;
     }
     if(tier===3&&Math.random()<.05){ // famous people who fit the pack
       const pool=HISTORICAL_ROWS.filter(row=>f.countries?f.countries.includes(row[11]):filterAccepts({...f,profiles:null,places:null},identityOf(row[0])));
@@ -4901,12 +4964,12 @@ function drawFromPack(key,state=save.drama,lv=save.level.lv){
   if(kind.famous)return {person:drawFamousPack(kind),queue:state.queue.slice()};
   const baseWeights=pityWeights(kind.weights),weights=urPityWeights(baseWeights,lv);
   const keepUR=weights!==baseWeights;
-  if(kind.filter)return {person:availableWish(drawFiltered(kind,weights,lv,keepUR),new Set(save.wishHistory)),queue:state.queue.slice()};
+  if(kind.filter)return {person:availableWish(drawFiltered(key,kind,weights,lv,keepUR),new Set(save.wishHistory)),queue:state.queue.slice()};
   const recentNames=new Set(save.keys.slice(-99).map(item=>identityOf(Number(item.split(':')[0])).name));
   if(!save.draws&&!save.keys.length){ // a new player's very first card is always an N
     for(let i=0;i<12;i++){const first=drawDramaticPack(state,save.wishHistory,[1,0,0,0,0],recentNames,new Set(),kind.groups);if(first.person.tier===0)return first;}
   }
-  const got=drawDramaticPack(state,save.wishHistory,weights,recentNames,ownedHistoricalStages(save.keys),kind.groups,keepUR);
+  const got=drawDramaticPack(state,save.wishHistory,weights,recentNames,ownedHistoricalStages(save.keys),kind.groups,keepUR,cbdbChance(key));
   // Keep the prehistoric look-alikes as occasional SSR cards.
   const lookAlikeChance=weights[3]>0?.05*Math.min(1,weights[4]/weights[3]):0;
   if(got.person.tier===3&&Math.random()<lookAlikeChance){
