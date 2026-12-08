@@ -4035,6 +4035,7 @@ const shapes={
   shield:'<path d="M12 3 4 6v6c0 4.5 4 7.5 8 9 4-1.5 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   file:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>',
   archive:'<path d="M4 9h16v11H4zM3 4h18v5H3zM9 13h6"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 10.300v5.200m0-8.100h.010"/>',
 };
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name]}</svg>`;
@@ -4356,18 +4357,60 @@ function batchPlan(key=save.currentPack){
   if(stock<minimum)return {visible:true,enabled:false,reason:'packs',stock,minimum,missing:minimum-stock};
   return {visible:true,enabled:true,stock,minimum,count:Math.min(BATCH_MAX,stock)};
 }
-function canBatchOpen(key=save.currentPack){return batchPlan(key).enabled;}
+const BASE_FAMILY=packFamily(BASIC_PACK),NAME_FAMILIES=new Set(['past','namesake']);
+// Cross-category pool: name packs ask for a name, and basic packs stay behind the level gate.
+function crossEligible(key){
+  const family=packFamily(key);
+  if(NAME_FAMILIES.has(family))return false;
+  if(family===BASE_FAMILY&&save.level.lv<BATCH_UNLOCK_LEVEL)return false;
+  return true;
+}
+function crossStock(key=save.currentPack){
+  if(!crossEligible(key))return 0;
+  return Object.keys(save.packs).reduce((n,other)=>n+(crossEligible(other)?(save.packs[other]??0):0),0);
+}
+// Only take over the button when the selected family cannot fill a batch on its own.
+function crossBatchPlan(key=save.currentPack){
+  const stock=crossStock(key),minimum=BATCH_MAX;
+  if(batchPlan(key).enabled||stock<minimum)return {visible:false,enabled:false,stock,minimum,missing:minimum-stock};
+  return {visible:true,enabled:true,stock,minimum,count:Math.min(BATCH_MAX,stock)};
+}
+function crossQueueFor(key,count){
+  const family=packFamily(key);
+  const owned=Object.keys(save.packs).filter(other=>crossEligible(other)&&(save.packs[other]??0)>0);
+  // The selected stack stays first, then the rest of its family, then the other families.
+  const ordered=[
+    ...(owned.includes(key)?[key]:[]),
+    ...owned.filter(other=>other!==key&&packFamily(other)===family),
+    ...owned.filter(other=>packFamily(other)!==family),
+  ];
+  const queue=[];
+  for(const item of ordered){
+    for(let n=0;n<(save.packs[item]??0)&&queue.length<count;n++)queue.push(item);
+  }
+  return queue;
+}
+// One mode drives both the button label and the draw, so the two can never disagree.
+function batchMode(key=save.currentPack){
+  const plan=batchPlan(key);
+  if(plan.enabled)return {mode:'family',plan};
+  const cross=crossBatchPlan(key);
+  if(cross.enabled)return {mode:'cross',plan:cross,cross};
+  return {mode:null,plan,cross};
+}
 function updateBatchButton(){
-  const plan=batchPlan();
-  batchButton.hidden=!plan.visible;
-  batchButton.disabled=!plan.visible||!plan.enabled;
-  if(!plan.visible)return;
+  const {mode,plan}=batchMode();
+  const visible=mode!==null||plan.visible;
+  batchButton.hidden=!visible;
+  batchButton.disabled=mode===null;
+  if(!visible)return;
   // Pass the Chinese source through domI18n so a language change re-translates the hint too.
-  domI18n.text(batchButton,plan.enabled?'连抽':
+  domI18n.text(batchButton,mode==='cross'?'跨类十连':
+    mode==='family'?'连抽':
     plan.reason==='level'?`${BATCH_UNLOCK_LEVEL} 级解锁十连抽`:`还差 ${plan.missing} 包`);
 }
-const batchStopButton=byId('batchStopButton');
-let batchOpening=false,batchPack=null,batchName='',batchQueue=[],batchShown=0,batchTimer=0,batchCue=null,batchStopAfter=null;
+const batchStopButton=byId('batchStopButton'),batchStopLabel=byId('batchStopLabel');
+let batchOpening=false,batchPack=null,batchReturnPack=null,batchName='',batchQueue=[],batchShown=0,batchTimer=0,batchCue=null,batchStopAfter=null;
 function batchQueueFor(key,count){
   const family=packFamily(key);
   // Keep the selected stack first, then fill the batch from the other sizes of the same family.
@@ -4388,8 +4431,10 @@ function takeBatchKey(){
 function paintBatchStop(){
   batchStopButton.hidden=!batchOpening;
   batchStopButton.disabled=batchStopAfter!==null;
-  domI18n.text(batchStopButton,I18N[LANG].ui.trophy.stop[batchStopButton.disabled?1:0]);
+  domI18n.text(batchStopLabel,I18N[LANG].ui.trophy.stop[batchStopButton.disabled?1:0]);
 }
+// The label comes from a per-language array, so refresh it instead of relying on source text.
+document.addEventListener('langchange',paintBatchStop);
 
 const tierFilter=byId('tierFilter'),binderSortSelect=byId('binderSort');
 const binderSearch=byId('binderSearch'),binderRegion=byId('binderRegion'),binderEra=byId('binderEra');
@@ -5244,6 +5289,9 @@ function clearBatchPlayback(){
 function stopBatch(){
   clearBatchPlayback();
   batchOpening=false;
+  // A cross-category batch may have consumed the selected pack; return to it when it still has stock.
+  if(batchReturnPack&&(save.packs[batchReturnPack]??0)>0){save.currentPack=batchReturnPack;storeSave();}
+  batchReturnPack=null;
   batchPack=null;
   batchName='';
   batchQueue=[];
@@ -5332,17 +5380,17 @@ batchStopButton.addEventListener('click',()=>{
   paintBatchStop();
 });
 function startBatch(){
-  if(batchOpening||opening||swapping||grip||dialog.open||
-      !levelDialog.hidden||screen!=='home'||!canBatchOpen())return;
+  if(batchOpening||opening||swapping||grip||dialog.open||!levelDialog.hidden||screen!=='home')return;
+  const {mode,plan}=batchMode();
+  if(!mode)return;
   if(needsPastName(true))return;
   // Level-chest rewards are already saved; stopping the flight lets a batch use them immediately.
   if(chestBusy)cancelChestFlights();
-  const plan=batchPlan();
-  if(!plan.enabled)return;
   batchPack=save.currentPack;
+  batchReturnPack=batchPack;
   batchName=namePackKind()?(save.pending?.pack===batchPack?save.pending.name:save.parked?.[batchPack]?.name)??pastName:'';
   batchShown=0;
-  batchQueue=batchQueueFor(batchPack,plan.count);
+  batchQueue=mode==='cross'?crossQueueFor(batchPack,plan.count):batchQueueFor(batchPack,plan.count);
   batchOpening=true;
   batchButton.disabled=true;
   try{

@@ -548,6 +548,7 @@ Object.assign(I18N.pt.words,{
   "希望孩子们把我留下的股票，用在真正需要的人身上。": "Espero que meus filhos usem as ações que deixo para ajudar quem realmente precisa.",
   "连抽": "Abrir em sequência",
   "20 级解锁十连抽": "Abertura x10 desbloqueada no nível 20",
+  "跨类十连": "10 misto",
   "存档管理": "Gerir dados salvos",
   "导出存档": "Exportar progresso",
   "导入存档": "Importar progresso",

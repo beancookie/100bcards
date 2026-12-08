@@ -548,6 +548,7 @@ Object.assign(I18N.tr.words,{
   "希望孩子们把我留下的股票，用在真正需要的人身上。": "Umarım çocuklarım bıraktığım hisseleri gerçekten ihtiyacı olan insanlara yardım etmek için kullanır.",
   "连抽": "Seri açılış",
   "20 级解锁十连抽": "10'lu açılış 20. seviyede açılır",
+  "跨类十连": "Karışık 10",
   "存档管理": "Kayıt yönetimi",
   "导出存档": "Kaydı dışa aktar",
   "导入存档": "Kaydı içe aktar",
