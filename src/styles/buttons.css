@@ -1,0 +1,312 @@
+/* Unified button system.
+   Loaded after game.css and archive.css, so the archive paper theme is the base.
+   Roles:
+     primary   light gold fill + ink + a hard gold bottom edge
+     secondary paper card fill + hairline + ink
+     selected  deep gold fill + paper text
+     ghost     transparent + muted ink
+   Sizes: 30 (dense row) / 36 (compact) / 44 (standard) / 52 (hero).
+   Radii: 999 (pill actions) / 12 (segmented + row buttons) / 50% (icons). */
+
+:root{
+  --btn-h-xs:30px;
+  --btn-h-sm:36px;
+  --btn-h-md:44px;
+  --btn-h-lg:52px;
+  --btn-radius:999px;
+  --btn-radius-row:12px;
+  --btn-pad-xs:0 12px;
+  --btn-pad-sm:0 16px;
+  --btn-pad-md:0 22px;
+  --btn-pad-lg:0 48px;
+  --btn-track:.02em;
+  --btn-bg:var(--arc-card);
+  --btn-bg-hover:#fffdf7;
+  --btn-line:var(--arc-line);
+  --btn-ink:var(--arc-ink);
+  --btn-ink-2:var(--arc-ink-2);
+  --btn-gold:var(--arc-gold);
+  --btn-gold-soft:var(--arc-gold-soft);
+  --btn-paper-2:var(--arc-paper-2);
+  --btn-shadow:inset 0 1px 0 #fffdf9,0 1px 2px #372c4c12;
+  --btn-t:.15s;
+}
+
+/* Shared geometry. :where() keeps this at zero specificity so the role
+   rules below (and any existing layout rule) still win. */
+:where(.primary,.lu-ok,.claim,.q-claim,.ms-claim,
+  .quest-bonus button,.archive-action,.batch-stop,.base-batch,
+  .back,.share-button,.title-row,.lang-item,
+  .binder-tabs button,.tier-filter button,.pager button,
+  .icon-button,.index-button,.binder-favorite,.quest-strip){
+  box-sizing:border-box;
+  cursor:pointer;
+  touch-action:manipulation;
+  transition:background var(--btn-t),border-color var(--btn-t),box-shadow var(--btn-t),color var(--btn-t),transform var(--btn-t),filter var(--btn-t);
+}
+
+/* ---------- primary ---------- */
+.primary{
+  height:var(--btn-h-lg);min-height:var(--btn-h-lg);
+  padding:0 var(--btn-pad-lg);
+  border:1px solid var(--btn-gold);border-radius:var(--btn-radius);
+  background:var(--btn-gold-soft);color:var(--btn-ink);
+  box-shadow:0 2px 0 var(--btn-gold);
+  font-size:14px;font-weight:700;letter-spacing:var(--btn-track);text-indent:0;
+}
+#levelDialog .lu-ok{
+  height:var(--btn-h-lg);min-height:var(--btn-h-lg);
+  padding:0 var(--btn-pad-lg);
+  border:1px solid var(--btn-gold);border-radius:var(--btn-radius);
+  background:var(--btn-gold-soft);color:var(--btn-ink);
+  box-shadow:0 2px 0 var(--btn-gold);
+  font-size:15px;font-weight:700;letter-spacing:var(--btn-track);text-indent:0;
+}
+#dialog .share-actions .claim[data-gift="claim"],
+#dialog .share-actions .claim[data-gift="confirm"],
+#dialog .share-actions .claim[data-past],
+#dialog .save-actions #archiveRead,
+#dialog .save-actions #archiveConfirm{
+  background:var(--btn-gold-soft);border-color:var(--btn-gold);
+  color:var(--btn-ink);box-shadow:0 2px 0 var(--btn-gold);
+}
+
+/* ---------- secondary ---------- */
+.claim,
+#dialog .share-actions .claim,
+#dialog .save-actions .claim,
+#dialog .save-actions .archive-action,
+#marketView .market-grid .claim,
+.batch-stop,.share-button,.lang-item{
+  height:var(--btn-h-md);min-height:var(--btn-h-md);
+  padding:0 var(--btn-pad-md);
+  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+  font-size:13px;font-weight:700;letter-spacing:var(--btn-track);text-indent:0;
+}
+#marketView .offer .claim{
+  height:var(--btn-h-md);min-height:var(--btn-h-md);
+  background:var(--btn-bg);border-color:var(--btn-line);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);letter-spacing:0;text-indent:0;
+}
+.back{
+  height:var(--btn-h-sm);min-height:var(--btn-h-sm);
+  padding:0 14px 0 10px;
+  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+  font-size:12.5px;letter-spacing:0;
+}
+.base-batch{
+  height:var(--btn-h-sm);min-height:var(--btn-h-sm);
+  padding:0 var(--btn-pad-sm);
+  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+  font-size:12px;letter-spacing:0;
+}
+.title-row{
+  min-height:var(--btn-h-sm);
+  padding:6px 12px;
+  border:1px solid var(--btn-line);border-radius:var(--btn-radius-row);
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:none;
+  font-size:12px;letter-spacing:0;white-space:normal;
+}
+
+/* ---------- primary small (goal / set rows) ---------- */
+.q-claim,.ms-claim,.quest-bonus button{
+  height:var(--btn-h-xs);min-height:var(--btn-h-xs);
+  padding:0 var(--btn-pad-xs);
+  border:1px solid var(--btn-gold);border-radius:var(--btn-radius);
+  background:var(--btn-gold-soft);color:var(--btn-ink);
+  box-shadow:0 2px 0 var(--btn-gold);
+  font-size:11.5px;font-weight:700;letter-spacing:0;
+}
+
+/* ---------- selected ---------- */
+#binderView .binder-tabs button[aria-pressed="true"],
+#binderView .tier-filter button[aria-pressed="true"],
+#binderView .tier-filter .rarity[aria-pressed="true"],
+.title-row[aria-pressed="true"],
+.lang-item.on{
+  background:var(--btn-gold);border-color:var(--btn-gold);
+  color:var(--arc-card);box-shadow:none;
+}
+.title-row[aria-pressed="true"] .tr-state{color:var(--arc-card);opacity:.82}
+
+/* ---------- tabs / filters ---------- */
+#binderView .binder-tabs button{
+  height:32px;min-height:32px;padding:0 14px;
+  border:0;border-radius:var(--btn-radius-row);
+  background:transparent;color:var(--btn-ink-2);
+  box-shadow:none;font-size:12px;letter-spacing:0;
+}
+#binderView .tier-filter button,
+#binderView .tier-filter .rarity{
+  height:32px;min-height:32px;padding:0 16px;
+  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
+  background:var(--btn-bg);color:var(--btn-ink-2);
+  box-shadow:none;font-size:12px;letter-spacing:0;
+  transform:none;animation:none;
+}
+
+/* ---------- icon buttons ---------- */
+.icon-button,.index-button{
+  width:var(--btn-h-sm);height:var(--btn-h-sm);padding:0;
+  border:1px solid var(--btn-line);border-radius:50%;
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+}
+.index-button{width:auto;padding:0 14px 0 11px;border-radius:var(--btn-radius)}
+.result-bar .icon-button{width:var(--btn-h-sm);height:var(--btn-h-sm)}
+.binder-favorite{
+  width:32px;height:32px;padding:0;
+  border:1px solid var(--btn-line);border-radius:50%;
+  background:var(--btn-bg);color:var(--arc-seal);
+  box-shadow:var(--btn-shadow);
+}
+.pager button{
+  width:var(--btn-h-md);height:var(--btn-h-md);padding:0;
+  border:1px solid var(--btn-line);border-radius:50%;
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+}
+
+/* ---------- footer pills / home strips ---------- */
+.foot-pill{
+  height:var(--btn-h-md);min-height:var(--btn-h-md);
+  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
+  background:var(--btn-bg);color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+  font-size:12px;letter-spacing:0;
+}
+.quest-strip{
+  min-height:32px;
+  padding:5px 12px;
+  border:1px solid var(--btn-line);border-radius:var(--btn-radius);
+  background:var(--btn-bg);
+  box-shadow:var(--btn-shadow);
+  font-size:11.5px;letter-spacing:0;
+}
+.quest-strip .qs-title{background:var(--btn-gold-soft);color:var(--btn-ink)}
+.pity-strip{
+  height:auto;min-height:28px;
+  padding:0 4px;
+  border:0;border-radius:0;
+  background:none;box-shadow:none;
+  color:var(--btn-ink-2);
+  font-size:10px;letter-spacing:.04em;
+}
+
+/* ---------- chips ---------- */
+.ability-more{
+  border-radius:8px;
+  border:1px solid var(--btn-line);
+  background:var(--btn-bg);
+  color:var(--btn-ink);
+  box-shadow:var(--btn-shadow);
+  letter-spacing:0;
+}
+
+/* ---------- market: shelf colour stays on the pack, the CTA does not ---------- */
+#marketView .offer.free .claim,
+#marketView .offer.free.famous-offer .claim{
+  background:var(--btn-gold-soft);border-color:var(--btn-gold);
+  color:var(--btn-ink);box-shadow:0 2px 0 var(--btn-gold);
+}
+#marketView .offer .claim:disabled,
+#marketView .offer.taken .claim,
+#marketView .offer.free.locked .claim,
+#marketView .offer.free.famous-offer .claim:disabled{
+  background:var(--btn-paper-2);border-color:var(--btn-line);
+  color:var(--btn-ink-2);box-shadow:none;
+}
+
+/* ---------- states ---------- */
+.primary:active,#levelDialog .lu-ok:active,.claim:active,.back:active,
+.batch-stop:active,.base-batch:active,.share-button:active,.title-row:active,
+.lang-item:active,.q-claim:active,.ms-claim:active,.quest-bonus button:active,
+.icon-button:active,.index-button:active,.binder-favorite:active,
+#binderView .binder-tabs button:active,
+#binderView .tier-filter button:active,
+.pager button:active,.foot-pill:active,.quest-strip:active{
+  transform:translateY(1px) scale(.99);
+}
+
+.primary:focus-visible,#levelDialog .lu-ok:focus-visible,.claim:focus-visible,
+.back:focus-visible,.batch-stop:focus-visible,.base-batch:focus-visible,
+.share-button:focus-visible,.title-row:focus-visible,.lang-item:focus-visible,
+.q-claim:focus-visible,.ms-claim:focus-visible,.quest-bonus button:focus-visible,
+.icon-button:focus-visible,.index-button:focus-visible,.binder-favorite:focus-visible,
+#binderView .binder-tabs button:focus-visible,
+#binderView .tier-filter button:focus-visible,
+.pager button:focus-visible,.foot-pill:focus-visible,.quest-strip:focus-visible{
+  outline:2px solid var(--btn-gold);outline-offset:2px;
+}
+
+.claim:disabled,.back:disabled,.batch-stop:disabled,.base-batch:disabled,
+.share-button:disabled,.title-row:disabled,.lang-item:disabled,
+.q-claim:disabled,.ms-claim:disabled,.quest-bonus button:disabled,
+.icon-button:disabled,.index-button:disabled,.binder-favorite:disabled,
+.pager button:disabled,.foot-pill:disabled,.quest-strip:disabled{
+  background:var(--btn-paper-2);border-color:var(--btn-line);
+  color:var(--btn-ink-2);box-shadow:none;
+  transform:none;filter:none;opacity:1;cursor:default;
+}
+.pager button:disabled,.icon-button:disabled,.index-button:disabled{opacity:.45}
+#marketView .offer .claim:disabled,
+#marketView .offer.taken .claim,
+#marketView .offer.free.locked .claim,
+#marketView .offer.free.famous-offer .claim:disabled{
+  opacity:1;
+}
+
+@media(hover:hover){
+  .claim:not(:disabled):not(.t-double):hover,
+  .back:not(:disabled):hover,
+  .batch-stop:not(:disabled):hover,
+  .base-batch:not(:disabled):hover,
+  .share-button:not(:disabled):hover,
+  .title-row:not([aria-pressed="true"]):not(:disabled):hover,
+  .lang-item:not(.on):not(:disabled):hover,
+  .icon-button:not(:disabled):hover,
+  .index-button:not(:disabled):hover,
+  .binder-favorite:not(:disabled):hover,
+  #binderView .binder-tabs button:not([aria-pressed="true"]):hover,
+  #binderView .tier-filter button:not([aria-pressed="true"]):hover,
+  .pager button:not(:disabled):hover,
+  .foot-pill:not(:disabled):hover,
+  .quest-strip:not(:disabled):hover,
+  #dialog .share-actions .claim:not([data-gift="claim"]):not([data-gift="confirm"]):not([data-past]):not(:disabled):hover,
+  #dialog .save-actions .claim:not(#archiveRead):not(#archiveConfirm):not(:disabled):hover,
+  #dialog .save-actions .archive-action:not(:disabled):hover,
+  #marketView .market-grid .claim:not(:disabled):hover{
+    background:var(--btn-bg-hover);border-color:var(--btn-gold-soft);
+  }
+
+  #binderView .binder-tabs button[aria-pressed="true"]:hover,
+  #binderView .tier-filter button[aria-pressed="true"]:hover,
+  .title-row[aria-pressed="true"]:hover,
+  .lang-item.on:hover{filter:brightness(1.04)}
+
+  .primary:hover,
+  #levelDialog .lu-ok:hover,
+  .q-claim:not(:disabled):hover,
+  .ms-claim:not(:disabled):hover,
+  .quest-bonus button:not(:disabled):hover,
+  #dialog .share-actions .claim[data-gift="claim"]:hover,
+  #dialog .share-actions .claim[data-gift="confirm"]:hover,
+  #dialog .share-actions .claim[data-past]:hover,
+  #dialog .save-actions #archiveRead:hover,
+  #dialog .save-actions #archiveConfirm:hover,
+  #marketView .offer.free .claim:hover,
+  #marketView .offer.free.famous-offer .claim:hover{
+    background:var(--btn-gold-soft);border-color:var(--btn-gold);
+    filter:brightness(1.03);
+  }
+}
+
+/* Arabic and CJK read better without tracking. */
+:lang(zh) button,:lang(zh-Hant) button,:lang(ja) button,:lang(ko) button,:lang(ar) button{letter-spacing:0}
