@@ -56,6 +56,8 @@
 <path d="M16 13.700l2.100 2.500-2.100 3-2.100-3z" fill="url(#chJ)"/>
 <path d="M16 14.500l.9 1.100-.9.7-.9-.7z" fill="#fff" opacity=".8"/>
 </svg><i class="chest-badge" id="chestBadge" hidden></i></button></div>
+    <button type="button" class="quest-strip" id="questStrip" aria-label="目标与收藏" aria-haspopup="dialog"></button>
+    <button type="button" class="pity-strip" id="pityStrip" aria-haspopup="dialog" hidden></button>
     <div class="stage" id="stage">
       <canvas id="ribbons" aria-hidden="true"></canvas>
       <div class="halo" aria-hidden="true"></div>
@@ -96,15 +98,15 @@
   </section>
   <section class="binder" id="binderView" hidden aria-labelledby="binderTitle">
     <h2 id="binderTitle">图鉴</h2><p id="binderCount"></p>
-    <div class="binder-controls">
-      <div class="binder-tabs"><button id="allTab" aria-pressed="true">全部</button><button id="favoritesTab" aria-pressed="false">已收藏</button></div>
+    <div class="binder-controls" id="binderControls">
+      <div class="binder-tabs"><button id="allTab" aria-pressed="true">全部</button><button id="favoritesTab" aria-pressed="false">已收藏</button><button id="setsTab" aria-pressed="false">套装</button></div>
       <div class="binder-sort">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h9M2 12h6"/></svg>
         <select id="binderSort" aria-label="图鉴排序" title="从高到低排序"></select>
         <svg class="binder-sort-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
       </div>
     </div>
-    <div class="binder-search" data-i18n="manual">
+    <div class="binder-search" id="binderSearchBox" data-i18n="manual">
       <input id="binderSearch" type="search" maxlength="80" autocomplete="off" aria-label="搜索姓名" placeholder="搜索姓名">
       <div class="binder-selects">
         <select id="binderRegion" aria-label="出生地区"></select>
@@ -114,6 +116,7 @@
     </div>
     <div class="tier-filter" id="tierFilter"></div>
     <div id="binderList" class="binder-list"></div>
+    <div id="binderSets" class="binder-sets" hidden></div>
     <nav class="pager" id="binderPager" hidden aria-label="翻页"></nav>
   </section>
 </main>

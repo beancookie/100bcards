@@ -1,6 +1,9 @@
 import { createPackRules, createFamousDraw } from './game/pack-rules.js';
 import { createDomTranslator } from './i18n/dom.js';
 import { createCollectionIndex, COLLECTION_ERA_STARTS } from './game/collection.js';
+import { createSetDefinitions, createSetTracker } from './game/set-rules.js';
+import { DAILY_QUESTS, WEEKLY_QUESTS, QUEST_BY_ID, DAILY_BONUS, WEEKLY_BONUS, dayStamp, weekStamp, pickQuests } from './game/quest-rules.js';
+import { goalCopy } from './i18n/goals.js';
 import { createGameAudio } from './game/audio.js';
 import { createLevelWeights, LEVEL_CELLS, LEVEL_CHARGE, LEVEL_REFERENCE } from './game/level-rules.js';
 import { CHIANG_ID, BUFFETT_ID } from './game/constants.js';
@@ -541,6 +544,9 @@ const EPOCHS = [
   [2023,2027,.51,7_963_500_000,8_250_000_000,.037,.007,80],
 ].map(row=>[row[2],row]);
 const REGIONS = ['东非','西亚','南亚','东亚','欧洲','北非','美洲','东南亚','大洋洲','西非'];
+const SET_DEFS=createSetDefinitions(REGIONS);
+const SET_BY_ID=Object.fromEntries(SET_DEFS.map(set=>[set.id,set]));
+const SET_TITLE_IDS=new Set([...SET_DEFS.map(set=>set.rewards[set.rewards.length-1].title),'weekly','streak']);
 const REGIONAL_WEIGHTS = [
   [100,0,0,0,0,0,0,0,0,0],
   [56,12,8,7,4,5,0,3,2,3],
@@ -3766,7 +3772,34 @@ function readUrPity(value,keys,gifted){
   const gifts=new Set(gifted);
   return keys.some(key=>!gifts.has(key)&&loadPerson(key).tier===4)?-1:0;
 }
-const freshSave=()=>({keys:[],favorites:[],pending:null,draws:0,sound:true,guideSeen:false,wishHistory:[],cardWishes:{},drama:dramaState(),packs:{'base:1':BASE_START},baseLimited:true,chests:0,pity:{off:false,boost:0},pitySR:{off:false,boost:0},urPity:0,currentPack:'base:1',market:null,gifted:[],pastLives:{},nameOverrides:{},freeUsed:[],giftDay:null,trophy:null,level:{lv:1,charge:0},parked:{}});
+const QUEST_METRICS=['packs','ten','gold','blue','market','share','gift','fav','cards'];
+const readQuestBase=base=>{
+  if(!base||typeof base!=='object')return null;
+  const out={};
+  for(const key of QUEST_METRICS)if(Number.isSafeInteger(base[key])&&base[key]>=0)out[key]=base[key];
+  return out;
+};
+function readQuests(raw){
+  const q=raw&&typeof raw==='object'?raw:{};
+  const ids=value=>Array.isArray(value)?[...new Set(value.filter(id=>typeof id==='string'&&QUEST_BY_ID[id]))].slice(0,3):[];
+  return {day:typeof q.day==='string'?q.day.slice(0,12):'',week:typeof q.week==='string'?q.week.slice(0,12):'',
+    dailyBase:readQuestBase(q.dailyBase),weeklyBase:readQuestBase(q.weeklyBase),
+    dailyClaimed:ids(q.dailyClaimed),weeklyClaimed:ids(q.weeklyClaimed),
+    dailyBonus:q.dailyBonus===true,weeklyBonus:q.weeklyBonus===true};
+}
+function readSets(raw){
+  const claimed={};
+  for(const [id,n] of Object.entries(raw?.claimed&&typeof raw.claimed==='object'?raw.claimed:{}))
+    if(SET_BY_ID[id]&&Number.isInteger(n)&&n>=0&&n<=SET_BY_ID[id].milestones.length)claimed[id]=n;
+  return {claimed};
+}
+function readTitles(raw){
+  const owned=Array.isArray(raw?.owned)?[...new Set(raw.owned.filter(id=>typeof id==='string'&&SET_TITLE_IDS.has(id)))]:[];
+  const equipped=typeof raw?.equipped==='string'&&owned.includes(raw.equipped)?raw.equipped:null;
+  return {owned,equipped};
+}
+const freshQuests=()=>({day:'',week:'',dailyBase:null,weeklyBase:null,dailyClaimed:[],weeklyClaimed:[],dailyBonus:false,weeklyBonus:false});
+const freshSave=()=>({keys:[],favorites:[],pending:null,draws:0,sound:true,guideSeen:false,wishHistory:[],cardWishes:{},drama:dramaState(),packs:{'base:1':BASE_START},baseLimited:true,chests:0,pity:{off:false,boost:0},pitySR:{off:false,boost:0},urPity:0,currentPack:'base:1',market:null,gifted:[],pastLives:{},nameOverrides:{},freeUsed:[],giftDay:null,trophy:null,level:{lv:1,charge:0},parked:{},quests:freshQuests(),sets:{claimed:{}},titles:{owned:[],equipped:null}});
 function normalizeSave(raw){
   const keys=Array.isArray(raw.keys)?[...new Set(raw.keys.filter(validKey))]:[];
   const present=new Set(keys);
@@ -3805,7 +3838,7 @@ function normalizeSave(raw){
       pending=null;
     }
   }
-  return {keys,favorites,wishHistory,cardWishes,pending,draws:Number.isSafeInteger(raw.draws)&&raw.draws>=0?raw.draws:0,sound:raw.sound!==false,guideSeen:raw.guideSeen===true,drama,packs,currentPack,market,gifted,pastLives,nameOverrides,freeUsed,giftDay,trophy,level,parked,baseLimited:true,chests:Number.isSafeInteger(raw.chests)&&raw.chests>=0?raw.chests:0,pity:readPity(raw.pity,.8,keys),pitySR:readPity(raw.pitySR,.5,keys),urPity};
+  return {keys,favorites,wishHistory,cardWishes,pending,draws:Number.isSafeInteger(raw.draws)&&raw.draws>=0?raw.draws:0,sound:raw.sound!==false,guideSeen:raw.guideSeen===true,drama,packs,currentPack,market,gifted,pastLives,nameOverrides,freeUsed,giftDay,trophy,level,parked,baseLimited:true,chests:Number.isSafeInteger(raw.chests)&&raw.chests>=0?raw.chests:0,pity:readPity(raw.pity,.8,keys),pitySR:readPity(raw.pitySR,.5,keys),urPity,quests:readQuests(raw.quests),sets:readSets(raw.sets),titles:readTitles(raw.titles)};
 }
 const saveStorage=createSaveStorage(STORE,normalizeSave,freshSave);
 let save=saveStorage.load();
@@ -3890,6 +3923,13 @@ const LANGS=[['en','English'],['zh','简体中文'],['zh-Hant','繁體中文'],[
 const I18N=Object.fromEntries(LANGS.filter(([code])=>code!=='zh').map(([code])=>[code,{ready:false,words:{},pats:{}}]));
 I18N.zh={ready:true,words:{},pats:{},ui:{"trophy":{"stop":["停止连抽","下一张后停止"],"centuries":["跨世纪","收集 {n} 张在抽到时已跨越世纪的卡"],"silver":["银发传奇","收集 {n} 张已满 70 岁且有 SSR 及以上天赋的卡"]},"binderSort":["图鉴排序","从高到低排序","最新收录","体质","智力","幸福","名气","相貌","运气","一生寿命"]}};
 const loadLanguage=createLanguageLoader(I18N,WISH_CALLS,i18nWishes);
+// Goal copy is kept in one shared file so every language gets the same keys.
+function mergeGoalCopy(code){
+  const pack=I18N[code],copy=goalCopy(code);
+  if(!pack||!copy)return;
+  Object.assign(pack.words,copy.words);
+  Object.assign(pack.pats,copy.pats);
+}
 // wishes are built from templates: fill a language's templates with the same picks as the Chinese
 function i18nWishes(lang,M){
   const W=I18N[lang].words;
@@ -3926,6 +3966,7 @@ const I18N_PATS=[
   ['g_dawn',/^在清晨 5–8 点开启 ([\d,]+) 包$/],['g_streak',/^连续 ([\d,]+) 天开包$/],['g_market',/^在市场领取 ([\d,]+) 包$/],['g_refresh',/^刷新货架 ([\d,]+) 次$/],
   ['g_past',/^回忆起 ([\d,]+) 个前世$/],['g_namesake',/^找到 ([\d,]+) 个同名的人$/],['g_fav',/^收藏 ([\d,]+) 张卡$/],['g_shares',/^分享 ([\d,]+) 次卡片$/],['g_gifts',/^领取 ([\d,]+) 份礼物$/],
   ['g_total',/^获得 ([\d,]+) 个奖杯$/],
+  ['q_cards',/^收集 ([\d,]+) 张卡$/],['titleRegion',/^(.+)行者$/],['titleEra',/^(.+)守望者$/],
   ['expGain',/^(.+) exp\+([\d,]+)$/],['pastOf',/^(.+)的前世是：$/],
   ['packN',/^(.+包) ([\d,]+)张$/],['rarePack',/^稀有(.+)包$/],['pack',/^(.+)包$/], // the generic ones last
 ];
@@ -3983,6 +4024,7 @@ async function setLang(code,save=true){
   try{await loadLanguage(code);}
   catch(error){if(request!==langRequest)return false;throw error;}
   if(request!==langRequest)return false;
+  mergeGoalCopy(code);
   domI18n.restore(document.body);
   LANG=code;document.documentElement.lang=code;
   const heading=byId('gameTitle');
@@ -4333,7 +4375,7 @@ function cardGrade({tier,score},key=''){
 const serial=p=>`<span class="serial">NO. ${String(p.id).padStart(11,'0')}</span>`;
 const views={home:byId('homeView'),result:byId('resultView'),binder:byId('binderView'),market:byId('marketView'),trophy:byId('trophyView')};
 const stage=byId('stage'),pouch=byId('pouch'),card=byId('personCard'),cardStage=byId('cardStage'),dialog=byId('dialog'),packWrap=byId('packWrap');
-let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderTier=null,binderPage=0,returnFocus=null;
+let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderSets=false,binderTier=null,binderPage=0,returnFocus=null;
 function navigationLocked(){
   return opening||batchOpening||chestBusy||swapping||!!grip||dialog.open||!levelDialog.hidden;
 }
@@ -4554,7 +4596,7 @@ function toggleFavorite(key,button){
       emit(r.x+r.width/2,r.y+r.height/2,12,{colors:['#ff8fb4','#ffd0e0','#ffffff'],spread:TAU,speed:[40,170],life:[.35,.75],size:[.8,1.8],gravity:120,drag:2.4});
     }
   }else{save.favorites.splice(index,1);sfx('unfav');}
-  storeSave();counters();
+  storeSave();counters();refreshQuests();
   return active;
 }
 const exceededPercent=rank=>((TOTAL-rank)*100/TOTAL).toFixed(2);
@@ -5267,7 +5309,7 @@ function collectPendingPack(batch=false){
   const people=[person,...revealQueue],tiers=people.map(p=>p.tier);
   trophyOnPack(packKey,people);pityAfterPack(people);
   if(batch){tiers.forEach(gainExp);}else addCharge(tiers);
-  storeSave();counters();
+  storeSave();counters();refreshQuests();
   return person;
 }
 function finishPack(){
@@ -5432,8 +5474,17 @@ document.addEventListener('visibilitychange',()=>{
 function updateBinderCount(){
   domI18n.text(byId('binderCount'),`已收录 ${number(save.keys.length)} 张卡 · ${number(save.favorites.length)} 张已收藏`);
 }
+function paintBinderTabs(){
+  byId('allTab').setAttribute('aria-pressed',String(!binderFilter&&!binderSets));
+  byId('favoritesTab').setAttribute('aria-pressed',String(binderFilter&&!binderSets));
+  byId('setsTab').setAttribute('aria-pressed',String(binderSets));
+}
 function renderBinder(){
   const list=byId('binderList');
+  if(binderSets){renderSets();return;}
+  for(const id of ['binderControls','binderSearchBox','tierFilter'])byId(id).hidden=false;
+  byId('binderControls').querySelector('.binder-sort').hidden=false;
+  byId('binderSets').hidden=true;list.hidden=false;
   const favored=new Set(save.favorites);
   const ordered=binderIndex.query(save.keys,save.favorites,{query:binderSearch.value,region:binderRegion.value,
     era:binderEra.value,tier:binderTier,sort:Number(binderSortSelect.value)-1,favoritesOnly:binderFilter,language:LANG});
@@ -5442,8 +5493,7 @@ function renderBinder(){
   matches.textContent=tr('匹配卡片')+'：'+number(ordered.length);
   tierFilter.classList.toggle('active',binderTier!==null);
   tierFilter.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.tier)===binderTier)));
-  byId('allTab').setAttribute('aria-pressed',String(!binderFilter));
-  byId('favoritesTab').setAttribute('aria-pressed',String(binderFilter));
+  paintBinderTabs();
   updateBinderCount();
   const pages=Math.max(1,Math.ceil(ordered.length/BINDER_PAGE));binderPage=Math.min(binderPage,pages-1);
   const pager=byId('binderPager');pager.hidden=pages<=1;
@@ -5637,8 +5687,9 @@ byId('binderButton').addEventListener('click',()=>{
   if(navigationLocked()||screen==='binder')return;
   sfx('nav');showBinder();
 });
-byId('allTab').addEventListener('click',()=>{sfx('tick');binderFilter=false;binderPage=0;renderBinder();});
-byId('favoritesTab').addEventListener('click',()=>{sfx('tick');binderFilter=true;binderPage=0;renderBinder();});
+byId('allTab').addEventListener('click',()=>{sfx('tick');binderFilter=false;binderSets=false;binderPage=0;renderBinder();});
+byId('favoritesTab').addEventListener('click',()=>{sfx('tick');binderFilter=true;binderSets=false;binderPage=0;renderBinder();});
+byId('setsTab').addEventListener('click',()=>{sfx('tick');binderFilter=false;binderSets=true;binderPage=0;renderBinder();});
 for(const [element,event] of [[binderSearch,'input'],[binderRegion,'change'],[binderEra,'change']]){
   element.addEventListener(event,()=>{binderPage=0;renderBinder();});
 }
@@ -6198,7 +6249,7 @@ function confirmGift(button){
   if(wish&&wish!==base.wishId)save.cardWishes[key]=wish;
   (save.gifted??=[]).push(key);
   today.count++;save.trophy.n.gifts=(save.trophy.n.gifts??0)+1;addCharge([person.tier]);
-  storeSave();counters();
+  storeSave();counters();refreshQuests();
   dialog.close();
   // the card arrives with the same rarity ceremony as a pack, minus the tearing; its exp flies in once the player is home
   revealQueue=[];renderPerson(loadCollectedPerson(key),'gift',true);
@@ -6260,6 +6311,7 @@ function renderLevel(){
   renderDock();renderChest();updateBatchButton();
   if(renderLevel.lastLv!==levelShown.lv){renderLevel.lastLv=levelShown.lv;domI18n.text(levelNum,levelShown.lv+' 级');}
   [...levelBar.children].forEach((cell,i)=>{const on=i<levelShown.charge;cell.classList.toggle('on',on);if(!cellTimers.has(cell)){cell.classList.remove('tint');if(on)paintCell(cell,levelShown.tints[i]??0);else{cell.style.background='';cell.classList.remove('ur');}}});
+  refreshQuests();
 }
 // the save moves at once; the bar on screen catches up when the player is home
 function gainExp(tier){
@@ -6520,9 +6572,10 @@ levelDialog.addEventListener('click',event=>{
   closeLevelDialog();
 });
 function showOdds(){
-  const weights=levelWeights(save.level.lv);
+  const weights=levelWeights(save.level.lv),pity=save.urPity;
+  const pityBlock=save.level.lv>=LEVEL_REFERENCE?`<div class="odds-pity"><div class="pity-head"><span>${tr('UR 保底')}</span><b>${pity<0?tr('已触发'):`${pity}/500`}</b></div>${pity>=0?`<div class="pity-bar" aria-hidden="true"><i style="width:${Math.min(100,pity/5)}%"></i></div><p>${tr('满 500 时下一包必出 UR')}</p>`:''}</div>`:'';
   sfx('nav');
-  openDialog('抽卡几率',`<p class="odds-sub">升级后提升</p><div class="odds">${RARITIES.map((r,i)=>`<div class="odds-row"><span class="rarity ${r.key}">${r.key}</span><b>${oddsPct(weights,i)}</b></div>`).join('')}</div><p class="odds-note">注意：清理浏览器记录可能会导致游戏进度丢失！</p>`);
+  openDialog('抽卡几率',`<p class="odds-sub">升级后提升</p><div class="odds">${RARITIES.map((r,i)=>`<div class="odds-row"><span class="rarity ${r.key}">${r.key}</span><b>${oddsPct(weights,i)}</b></div>`).join('')}</div>${pityBlock}<p class="odds-note">注意：清理浏览器记录可能会导致游戏进度丢失！</p>`);
 }
 byId('levelInfo').addEventListener('click',showOdds);
 renderLevel();
@@ -6832,7 +6885,7 @@ function checkTrophies(quiet=false){
   if(screen==='trophy')renderTrophies(states);
   return states;
 }
-function trophyBump(field){if(!trophyReady)return;save.trophy.n[field]=tn(field)+1;storeSave();checkTrophies();}
+function trophyBump(field){if(!trophyReady)return;save.trophy.n[field]=tn(field)+1;storeSave();checkTrophies();refreshQuests();}
 function trophyDay(){ // called when a pack is opened
   const today=dayKey(),t=save.trophy;if(!t?.n||t.day===today)return;
   const y=new Date();y.setDate(y.getDate()-1);
@@ -6875,6 +6928,196 @@ if(!TROPHY_TRACKS.some(t=>t.id==='dry'))TROPHY_TRACKS.push(  {id:'dry',name:'非
 trophyReady=true;
 checkTrophies(trophyFirstRun);
 if(!save.draws&&!save.keys.length&&pending&&pending.tier>0&&!packKind(save.currentPack).famous){pending=null;save.pending=null;createPending();}
+
+/* ---------- goals & collection: commissions, binder sets, titles, UR pity ---------- */
+var questReady=false;
+const questStrip=byId('questStrip'),pityStrip=byId('pityStrip');
+const setTracker=createSetTracker(loadPerson);
+function questMetrics(){
+  const n=save.trophy?.n??{};
+  return {packs:save.draws,ten:n.ten??0,gold:n.gold??0,blue:n.blue??0,market:n.market??0,
+    share:n.shares??0,gift:n.gifts??0,fav:save.favorites.length,cards:save.keys.length};
+}
+function ensureQuests(){
+  const q=save.quests,d=dayStamp(),w=weekStamp();let changed=false,store=false;
+  if(q.day!==d||!q.dailyBase){q.day=d;q.dailyBase=questMetrics();q.dailyClaimed=[];q.dailyBonus=false;changed=store=true;}
+  if(q.week!==w||!q.weeklyBase){q.week=w;q.weeklyBase=questMetrics();q.weeklyClaimed=[];q.weeklyBonus=false;changed=store=true;}
+  if(store)storeSave();
+  return changed;
+}
+const dailyQuests=()=>pickQuests(DAILY_QUESTS,save.quests.day||dayStamp());
+const weeklyQuests=()=>pickQuests(WEEKLY_QUESTS,save.quests.week||weekStamp());
+function questProgress(def,base){
+  const current=questMetrics()[def.metric]??0,start=base?.[def.metric]??0;
+  return Math.max(0,Math.min(def.target,current-start));
+}
+function addUrPity(amount){
+  if(!(amount>0)||save.urPity<0)return;
+  save.urPity=Math.min(500,(save.urPity||0)+amount);
+}
+function addTitle(id){
+  if(!SET_TITLE_IDS.has(id)||save.titles.owned.includes(id))return false;
+  save.titles.owned.push(id);return true;
+}
+function titleName(id){
+  if(id==='weekly')return tr('使命必达');
+  if(id==='streak')return tr('七日不辍');
+  if(id==='life')return tr('人生如旅');
+  if(id.startsWith('region:'))return tr(id.slice(7)+'行者');
+  if(id.startsWith('era:'))return tr(id.slice(4)+'守望者');
+  return id;
+}
+function checkTitleUnlocks(){
+  if((save.trophy?.n?.streak??0)>=7&&addTitle('streak'))storeSave();
+}
+function rewardLabel(reward){
+  if(!reward)return '';
+  const parts=[];
+  if(reward.pack)parts.push(`${tr(packKind(reward.pack).name)} ×${reward.pack.split(':')[1]??1}`);
+  if(reward.pity)parts.push(`${tr('UR 保底')} +${reward.pity}`);
+  if(reward.title)parts.push(titleName(reward.title));
+  return parts.join(' · ');
+}
+function grantReward(reward){
+  if(!reward)return;
+  if(reward.pity)addUrPity(reward.pity);
+  if(reward.pack&&validPackKey(reward.pack)){
+    save.packs[reward.pack]=(save.packs[reward.pack]??0)+1;
+    if(!save.packs[save.currentPack])save.currentPack=reward.pack;
+    try{renderTray();syncCurrentPack();}catch{}
+  }
+  if(reward.title)addTitle(reward.title);
+}
+function renderQuestStrip(){
+  if(!questReady)return;
+  const daily=dailyQuests(),claimed=save.quests.dailyClaimed;
+  const done=daily.filter(def=>claimed.includes(def.id)).length;
+  const next=daily.find(def=>!claimed.includes(def.id));
+  const title=save.titles.equipped?`<span class="qs-title">${safe(titleName(save.titles.equipped))}</span>`:'';
+  const goal=next?next.goal(number(next.target)):tr('全部完成');
+  domI18n.html(questStrip,`${title}<span class="qs-label">${safe(tr('今日委托'))}</span><span class="qs-goal">${safe(goal)}</span><span class="qs-count">${done}/${daily.length}</span>`);
+  const showPity=save.level.lv>=LEVEL_REFERENCE&&save.urPity>=0;
+  pityStrip.hidden=!showPity;
+  if(showPity)domI18n.html(pityStrip,`<span class="ps-label">${safe(tr('UR 保底'))}</span><span class="ps-track" aria-hidden="true"><i style="width:${Math.min(100,save.urPity/5)}%"></i></span><span class="ps-num">${save.urPity}/500</span>`);
+}
+function questSection(title,pool,base,claimed,flag,kind){
+  const doneCount=pool.filter(def=>claimed.includes(def.id)).length;
+  const rows=pool.map(def=>{
+    const progress=questProgress(def,base),finished=progress>=def.target,got=claimed.includes(def.id);
+    const control=got?`<button type="button" class="q-claim" disabled>${safe(tr('已领取'))}</button>`:
+      finished?`<button type="button" class="q-claim" data-quest-claim="${def.id}">${safe(tr('领取'))}</button>`:
+        `<span class="q-num">${number(progress)}/${number(def.target)}</span>`;
+    return `<div class="quest-row${finished?' done':''}"><div class="q-main"><span class="q-goal">${safe(def.goal(number(def.target)))}</span><span class="q-bar" aria-hidden="true"><i style="width:${Math.round(100*progress/def.target)}%"></i></span></div>${control}</div>`;
+  }).join('');
+  const all=doneCount>=pool.length;
+  const bonusReward=kind==='weekly'?WEEKLY_BONUS:DAILY_BONUS;
+  const bonusButton=flag?`<button type="button" disabled>${safe(tr('已领取'))}</button>`:
+    all?`<button type="button" data-quest-bonus="${kind}">${safe(tr('领取'))}</button>`:
+      `<button type="button" disabled>${doneCount}/${pool.length}</button>`;
+  return `<div class="goals-section"><h3>${safe(title)}<small>${doneCount}/${pool.length}</small></h3>${rows}<div class="quest-bonus"><span>${safe(rewardLabel(bonusReward))}</span>${bonusButton}</div></div>`;
+}
+function titleSection(){
+  const owned=save.titles.owned;
+  if(!owned.length)return `<div class="goals-section"><h3>${safe(tr('称号'))}</h3><p class="goals-empty">${safe(tr('未获得'))}</p></div>`;
+  const rows=owned.map(id=>{
+    const equipped=save.titles.equipped===id;
+    return `<button type="button" class="title-row" data-title="${safe(id)}" aria-pressed="${equipped}"><span>${safe(titleName(id))}</span><span class="tr-state">${safe(tr(equipped?'使用中':'装备'))}</span></button>`;
+  }).join('');
+  return `<div class="goals-section"><h3>${safe(tr('称号'))}<small>${owned.length}/${SET_TITLE_IDS.size}</small></h3><div class="title-list">${rows}</div></div>`;
+}
+function goalsBody(){
+  ensureQuests();
+  const q=save.quests;
+  return `<p class="goals-intro">${safe(tr('目标与收藏'))}</p>`+
+    questSection(tr('今日委托'),dailyQuests(),q.dailyBase,q.dailyClaimed,q.dailyBonus,'daily')+
+    questSection(tr('本周委托'),weeklyQuests(),q.weeklyBase,q.weeklyClaimed,q.weeklyBonus,'weekly')+
+    titleSection();
+}
+function paintGoals(){domI18n.html(byId('dialogBody'),goalsBody());}
+function showGoals(){sfx('nav');openDialog('目标与收藏',goalsBody());}
+function claimQuest(id){
+  const def=QUEST_BY_ID[id];if(!def)return;
+  const weekly=id.startsWith('w_'),q=save.quests,claimed=weekly?q.weeklyClaimed:q.dailyClaimed,base=weekly?q.weeklyBase:q.dailyBase;
+  if(claimed.includes(id)||questProgress(def,base)<def.target)return;
+  claimed.push(id);grantReward(def.reward);
+  storeSave();sfx('claim');refreshQuests();paintGoals();
+}
+function claimQuestBonus(kind){
+  const weekly=kind==='weekly',q=save.quests,pool=weekly?weeklyQuests():dailyQuests(),claimed=weekly?q.weeklyClaimed:q.dailyClaimed;
+  if((weekly?q.weeklyBonus:q.dailyBonus)||!pool.every(def=>claimed.includes(def.id)))return;
+  if(weekly)q.weeklyBonus=true;else q.dailyBonus=true;
+  grantReward(weekly?WEEKLY_BONUS:DAILY_BONUS);
+  storeSave();sfx('claim');refreshQuests();paintGoals();
+}
+function toggleTitle(id){
+  if(!save.titles.owned.includes(id))return;
+  save.titles.equipped=save.titles.equipped===id?null:id;
+  storeSave();sfx('tick');refreshQuests();paintGoals();
+}
+function setValue(def,stats){
+  if(def.group==='region')return stats.regions[def.key]??0;
+  if(def.group==='era')return stats.eras[def.key]??0;
+  return stats.life.stages;
+}
+function setCard(def,stats){
+  const value=setValue(def,stats),claimed=save.sets.claimed[def.id]??0,target=def.milestones[def.milestones.length-1];
+  const complete=value>=target;
+  const pips=def.milestones.map((_,i)=>`<i class="${i<claimed?'on':''}"></i>`).join('');
+  const rows=def.milestones.map((step,i)=>{
+    const done=i<claimed,ready=i===claimed&&value>=step;
+    const state=done?`<span class="ms-done">✓</span>`:ready?`<button type="button" class="ms-claim" data-set-claim="${def.id}" data-index="${i}">${safe(tr('领取'))}</button>`:'';
+    return `<div class="set-ms${i>claimed?' future':''}"><span class="ms-goal">${number(Math.min(value,step))}/${number(step)}</span><span class="ms-reward">${safe(rewardLabel(def.rewards[i]))}</span>${state}</div>`;
+  }).join('');
+  return `<article class="set-card${complete?' complete':''}"><div class="set-head"><b>${safe(tr(def.name))}</b><span>${number(value)}</span></div><div class="set-pips" aria-hidden="true">${pips}</div>${rows}</article>`;
+}
+function renderSets(){
+  const list=byId('binderSets');
+  byId('binderList').hidden=true;list.hidden=false;
+  paintBinderTabs();
+  byId('binderControls').querySelector('.binder-sort').hidden=true;
+  byId('binderSearchBox').hidden=true;byId('tierFilter').hidden=true;byId('binderPager').hidden=true;
+  updateBinderCount();
+  const stats=setTracker.progress(save.keys);
+  const groups=[['region','地区'],['era','时代'],['life','人生轨迹']];
+  domI18n.html(list,groups.map(([group,label])=>{
+    const sets=SET_DEFS.filter(def=>def.group===group);
+    const done=sets.filter(def=>(save.sets.claimed[def.id]??0)>=def.milestones.length).length;
+    return `<section class="set-group"><h3 class="set-group-title">${safe(tr(label))}<small>${done}/${sets.length}</small></h3><div class="set-grid">${sets.map(def=>setCard(def,stats)).join('')}</div></section>`;
+  }).join(''));
+}
+function claimSet(id,index){
+  const def=SET_BY_ID[id];if(!def)return;
+  const claimed=save.sets.claimed[id]??0;
+  if(index!==claimed||claimed>=def.milestones.length)return;
+  const value=setValue(def,setTracker.progress(save.keys));
+  if(value<def.milestones[claimed])return;
+  grantReward(def.rewards[index]);
+  save.sets.claimed[id]=claimed+1;
+  storeSave();sfx('claim');renderSets();refreshQuests();
+}
+function refreshQuests(){
+  if(!questReady)return;
+  ensureQuests();checkTitleUnlocks();renderQuestStrip();
+  if(screen==='binder'&&binderSets)renderSets();
+}
+byId('questStrip').addEventListener('click',()=>{if(navigationLocked())return;showGoals();});
+byId('pityStrip').addEventListener('click',()=>{if(navigationLocked())return;showOdds();});
+byId('binderSets').addEventListener('click',event=>{
+  const button=event.target.closest('[data-set-claim]');
+  if(!button||button.disabled)return;
+  claimSet(button.dataset.setClaim,Number(button.dataset.index));
+});
+byId('dialogBody').addEventListener('click',event=>{
+  const quest=event.target.closest('[data-quest-claim]');
+  if(quest){claimQuest(quest.dataset.questClaim);return;}
+  const bonus=event.target.closest('[data-quest-bonus]');
+  if(bonus){claimQuestBonus(bonus.dataset.questBonus);return;}
+  const title=event.target.closest('[data-title]');
+  if(title){toggleTitle(title.dataset.title);return;}
+});
+questReady=true;
+refreshQuests();
+
 document.addEventListener('keydown',event=>{if(event.key==='Tab')document.body.classList.add('kbd');});document.addEventListener('pointerdown',()=>document.body.classList.remove('kbd'));
 
 /* Batch lock is intentionally active only for the chest collection sequence. */
@@ -7120,7 +7363,7 @@ document.addEventListener('langchange',()=>{ // pictures with words in them are 
   if(swap3d.layers)for(const layer of swap3d.layers)layer.key=null;
   try{paintPackTextures();wakePack();}catch{}
   for(const item of miniPack.items)item.drawnAt=0;kickMini();
-  renderTray();renderLevel();
+  renderTray();renderLevel();refreshQuests();
   if(screen==='market')renderMarket();
   if(screen==='trophy')renderTrophies();
   if(screen==='binder')renderBinder();
