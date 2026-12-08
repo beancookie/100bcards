@@ -548,7 +548,7 @@ Object.assign(I18N.vi.words,{
   "希望孩子们把我留下的股票，用在真正需要的人身上。": "Tôi mong các con dùng số cổ phiếu tôi để lại để giúp những người thực sự cần.",
   "连抽": "Mở liên tiếp",
   "20 级解锁十连抽": "Mở 10 liên tiếp mở khóa ở cấp 20",
-  "跨类十连": "10 trộn",
+  "十连抽": "Mở 10 liên tiếp",
   "存档管理": "Quản lý dữ liệu lưu",
   "导出存档": "Xuất bản lưu",
   "导入存档": "Nhập bản lưu",

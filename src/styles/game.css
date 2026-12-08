@@ -1134,6 +1134,12 @@ html,body{overscroll-behavior:none;touch-action:pan-x pan-y;overflow-x:hidden}
   padding:3px 10px;border:1px solid #bfae9377;border-radius:12px;background:#fffaf2;
   color:#61513e;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;
 }
+.batch-progress{display:flex;align-items:center;gap:8px;width:95%;margin:2px auto 6px;padding:0 2px}
+.batch-progress[hidden]{display:none}
+.batch-progress-track{flex:1;height:4px;border-radius:2px;background:#221b2514;overflow:hidden}
+.batch-progress-track i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,#c9963c,#f0c860);transition:width .35s var(--ease)}
+.batch-progress-count{flex:none;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:.06em;line-height:1;color:#61513e}
+@media(prefers-reduced-motion:reduce){.batch-progress-track i{transition:none}}
 #personCard{z-index:1}
 #personCard.swiping{transform:translate3d(var(--swipe-x),var(--swipe-y),0) rotate(var(--swipe-angle))}
 #personCard.swipe-reset{transition:transform 180ms cubic-bezier(.18,.78,.28,1)}

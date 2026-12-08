@@ -4404,13 +4404,16 @@ function updateBatchButton(){
   batchButton.hidden=!visible;
   batchButton.disabled=mode===null;
   if(!visible)return;
+  // Non-basic families always fill exactly ten packs, so their action is a ten-pull.
+  const tenPull=mode==='cross'||(mode==='family'&&packFamily(save.currentPack)!==BASE_FAMILY);
   // Pass the Chinese source through domI18n so a language change re-translates the hint too.
-  domI18n.text(batchButton,mode==='cross'?'跨类十连':
+  domI18n.text(batchButton,tenPull?'十连抽':
     mode==='family'?'连抽':
     plan.reason==='level'?`${BATCH_UNLOCK_LEVEL} 级解锁十连抽`:`还差 ${plan.missing} 包`);
 }
 const batchStopButton=byId('batchStopButton'),batchStopLabel=byId('batchStopLabel');
-let batchOpening=false,batchPack=null,batchReturnPack=null,batchName='',batchQueue=[],batchShown=0,batchTimer=0,batchCue=null,batchStopAfter=null;
+const batchProgress=byId('batchProgress'),batchProgressFill=byId('batchProgressFill'),batchProgressCount=byId('batchProgressCount');
+let batchOpening=false,batchPack=null,batchReturnPack=null,batchName='',batchQueue=[],batchShown=0,batchTotal=0,batchDone=0,batchTimer=0,batchCue=null,batchStopAfter=null;
 function batchQueueFor(key,count){
   const family=packFamily(key);
   // Keep the selected stack first, then fill the batch from the other sizes of the same family.
@@ -4434,7 +4437,18 @@ function paintBatchStop(){
   domI18n.text(batchStopLabel,I18N[LANG].ui.trophy.stop[batchStopButton.disabled?1:0]);
 }
 // The label comes from a per-language array, so refresh it instead of relying on source text.
-document.addEventListener('langchange',paintBatchStop);
+document.addEventListener('langchange',()=>{paintBatchStop();paintBatchProgress();});
+function paintBatchProgress(){
+  const visible=batchOpening&&batchTotal>1;
+  batchProgress.hidden=!visible;
+  if(!visible)return;
+  const done=Math.min(batchDone,batchTotal);
+  batchProgressFill.style.width=`${batchTotal?done/batchTotal*100:0}%`;
+  batchProgressCount.textContent=`${done} / ${batchTotal}`;
+  batchProgress.setAttribute('aria-valuenow',String(done));
+  batchProgress.setAttribute('aria-valuemax',String(batchTotal));
+  domI18n.attribute(batchProgress,'aria-label','十连抽');
+}
 
 const tierFilter=byId('tierFilter'),binderSortSelect=byId('binderSort');
 const binderSearch=byId('binderSearch'),binderRegion=byId('binderRegion'),binderEra=byId('binderEra');
@@ -5296,7 +5310,9 @@ function stopBatch(){
   batchName='';
   batchQueue=[];
   batchStopAfter=null;
+  batchTotal=0;batchDone=0;
   paintBatchStop();
+  paintBatchProgress();
   updateBatchButton();
   card.inert=false;
   byId('favoriteButton').disabled=false;
@@ -5345,7 +5361,7 @@ function showBatchCard(person){
   batchShown++;
   checkTrophies();
   batchOpening=batchStopAfter!==null||revealQueue.length>0||batchQueue.some(key=>(save.packs[key]??0)>0);
-  if(!batchOpening){batchPack=null;batchName='';updateBatchButton();}
+  if(!batchOpening){batchPack=null;batchName='';paintBatchProgress();updateBatchButton();}
   presentBatchCard(person);
 }
 function advanceBatch(){
@@ -5360,6 +5376,8 @@ function advanceBatch(){
     if(revealQueue.length){showBatchCard(revealQueue.shift());return;}
     const key=takeBatchKey();
     if(!key){stopBatch();prepareNext();return;}
+    batchDone=Math.min(batchTotal,batchDone+1);
+    paintBatchProgress();
     if(batchName)pastName=batchName;
     save.currentPack=key;
     createPending();
@@ -5391,11 +5409,15 @@ function startBatch(){
   batchName=namePackKind()?(save.pending?.pack===batchPack?save.pending.name:save.parked?.[batchPack]?.name)??pastName:'';
   batchShown=0;
   batchQueue=mode==='cross'?crossQueueFor(batchPack,plan.count):batchQueueFor(batchPack,plan.count);
+  batchTotal=batchQueue.length;
+  batchDone=0;
   batchOpening=true;
   batchButton.disabled=true;
   try{
     const first=takeBatchKey();
     if(!first){stopBatch();return;}
+    batchDone=1;
+    paintBatchProgress();
     save.currentPack=first;
     dismissGuide();cancelTearFrame();createPending();animateTear();
   }
