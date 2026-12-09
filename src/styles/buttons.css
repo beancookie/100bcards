@@ -400,14 +400,18 @@
   box-shadow:var(--btn-shadow);
 }
 .shared-dock .entry.selected{
-  color:#3a2a12;
-  background:linear-gradient(180deg,#f6e5c0,#f3e6cb);
-  border:0;border-bottom:2px solid var(--btn-gold);
-  box-shadow:inset 0 0 0 1px #d8bd8c;
+  color:var(--btn-ink);
+  background:none;
+  border:0;
+  box-shadow:none;
 }
+/* Keep the icon tile identical to the idle state: selection is shown by the
+   gold glyph and darker label, not by an extra frame around the tab. */
 .shared-dock .entry.selected .entry-icon{
-  color:#fff8e8;background:var(--btn-gold);border-color:#6e4715;
-  box-shadow:inset 0 1px 0 #ffffff2e,0 2px 0 #6e4715;
+  color:var(--btn-gold);
+  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
+  border-color:var(--btn-line);
+  box-shadow:var(--btn-shadow);
 }
 
 /* ---------- small in-page controls ---------- */
