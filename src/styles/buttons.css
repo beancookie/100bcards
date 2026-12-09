@@ -405,13 +405,11 @@
   border:0;
   box-shadow:none;
 }
-/* Keep the icon tile identical to the idle state: selection is shown by the
-   gold glyph and darker label, not by an extra frame around the tab. */
+/* The tab itself keeps its idle frame; the icon tile is the inner button that
+   fills with gold to show the selection. */
 .shared-dock .entry.selected .entry-icon{
-  color:var(--btn-gold);
-  background:linear-gradient(180deg,var(--btn-bg) 0%,var(--btn-bg-2) 100%);
-  border-color:var(--btn-line);
-  box-shadow:var(--btn-shadow);
+  color:#fff8e8;background:var(--btn-gold);border-color:#6e4715;
+  box-shadow:inset 0 1px 0 #ffffff2e,0 2px 0 #6e4715;
 }
 
 /* ---------- small in-page controls ---------- */
