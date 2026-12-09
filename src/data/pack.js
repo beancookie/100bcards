@@ -7,21 +7,28 @@
  * Layout (all integers little-endian):
  *   header        32 bytes  magic/version/counts/section count/CRC
  *   directory     16 bytes × sectionCount  { id, offset, length, count }
- *   sections      STR0 DICT CARD TALT HANT IDIX TIER WTIR FAME RETR DOC0
- *                 (WTIR is present from version 2 onward)
+ *   sections      STR0 DICT CARD TALT HANT IDIX TIER WTIR CXPR WXPR FAME RETR DOC0
+ *                 (WTIR from version 2, CXPR/WXPR from version 3)
  *
  * CARD records are 64 bytes; see pack-cards.mjs for the writer used to build
  * the file. This module is intentionally dependency-free and runs in both the
  * browser and Node (scripts/check-cards.mjs).
+ *
+ * CXPR and WXPR hold optional per-source profiles. They are separate on
+ * purpose: each source keeps its own fields and neither is merged into a
+ * shared record. Both are indexed by position inside their source block
+ * (CBDB rows start at worldCount, Wikipedia rows at worldCount + cbdbCount).
  */
 
 const MAGIC = 0x31434231; // "1BC1" as a little-endian u32
 const VERSION_MIN = 1;
-const VERSION_MAX = 2;
+const VERSION_MAX = 3;
 const HEADER_SIZE = 32;
 const DIRECTORY_ENTRY = 16;
 const CARD_SIZE = 64;
 const TALT_SIZE = 8;
+const CBDB_PROFILE_SIZE = 48;
+const WIKI_PROFILE_SIZE = 16;
 const NONE_U32 = 0xffffffff;
 const NONE_U16 = 0xffff;
 const NONE_U8 = 0xff;
@@ -111,10 +118,13 @@ export function openPack(source) {
 
   // ---- dictionaries ------------------------------------------------------
   const dictSection = sec('DICT');
+  const dictEnd = dictSection.offset + dictSection.length;
   let dictAt = dictSection.offset;
   function readIndexTable() {
+    if (dictAt + 4 > dictEnd) return new Uint32Array(0);
     const count = view.getUint32(dictAt, true);
     dictAt += 4;
+    if (dictAt + count * 4 > dictEnd) throw new Error('cards.bin: bad DICT table');
     const table = new Uint32Array(count);
     for (let i = 0; i < count; i++, dictAt += 4) table[i] = view.getUint32(dictAt, true);
     return table;
@@ -122,6 +132,10 @@ export function openPack(source) {
   const countryStrings = readIndexTable();
   const regionStrings = readIndexTable();
   const occupationStrings = readIndexTable();
+  // Version 3 appends the CBDB dynasty and exam-kind tables. Older readers
+  // stop after the first three and never see them.
+  const dynastyStrings = version >= 3 ? readIndexTable() : new Uint32Array(0);
+  const examStrings = version >= 3 ? readIndexTable() : new Uint32Array(0);
 
   // ---- fixed records -----------------------------------------------------
   const cardSection = sec('CARD');
@@ -237,6 +251,72 @@ export function openPack(source) {
     return [view.getUint32(at, true), view.getUint32(at + 4, true)];
   }
 
+  // ---- per-source profiles (v3) -----------------------------------------
+  // CBDB and Wikipedia keep separate records; callers decide how to present
+  // them and there is no merged view in this module.
+  const cbdbProfileSection = sections.get('CXPR');
+  if (cbdbProfileSection && cbdbProfileSection.length !== cbdb * CBDB_PROFILE_SIZE) {
+    throw new Error('cards.bin: CXPR size does not match the CBDB block');
+  }
+  const wikiProfileSection = sections.get('WXPR');
+  if (wikiProfileSection && wikiProfileSection.length !== wiki * WIKI_PROFILE_SIZE) {
+    throw new Error('cards.bin: WXPR size does not match the Wikipedia block');
+  }
+  const wikiStart = world + cbdb;
+
+  function cbdbProfile(seq) {
+    if (!cbdbProfileSection || seq < world || seq >= wikiStart) return null;
+    const at = cbdbProfileSection.offset + (seq - world) * CBDB_PROFILE_SIZE;
+    const dynasty = view.getUint16(at, true);
+    const examKind = view.getUint16(at + 2, true);
+    const examYear = view.getUint16(at + 4, true);
+    const age = view.getUint8(at + 6);
+    const rank = str(view.getUint32(at + 8, true));
+    const zi = str(view.getUint32(at + 12, true));
+    const hao = str(view.getUint32(at + 16, true));
+    const shi = str(view.getUint32(at + 20, true));
+    const note = str(view.getUint32(at + 24, true));
+    const lat = view.getInt32(at + 28, true);
+    const lon = view.getInt32(at + 32, true);
+    const ctext = view.getUint32(at + 36, true);
+    const ihp = view.getUint32(at + 40, true);
+    const links = [];
+    if (ctext !== NONE_U32) {
+      links.push({ kind: 'ctext', url: `https://ctext.org/datawiki.pl?if=en&res=${ctext}` });
+    }
+    if (ihp !== NONE_U32) {
+      links.push({ kind: 'ihp', url: `http://archive.ihp.sinica.edu.tw/ttscgi/ttsquery?0:0:mctauac:NO%3DNO${ihp}` });
+    }
+    return {
+      dynasty: dynasty === NONE_U16 || dynasty >= dynastyStrings.length ? null : str(dynastyStrings[dynasty]),
+      exam: examKind === NONE_U16 || examKind >= examStrings.length
+        ? null
+        : { kind: str(examStrings[examKind]), year: examYear || null, rank: rank || null },
+      zi: zi || null,
+      hao: hao || null,
+      shi: shi || null,
+      note: note || null,
+      age: age || null,
+      coords: lat === NONE_I32 ? null : [lat / 100000, lon / 100000],
+      ctext: ctext === NONE_U32 ? null : ctext,
+      ihp: ihp === NONE_U32 ? null : ihp,
+      links,
+    };
+  }
+
+  function wikiProfile(seq) {
+    if (!wikiProfileSection || seq < wikiStart || seq >= wikiStart + wiki) return null;
+    const at = wikiProfileSection.offset + (seq - wikiStart) * WIKI_PROFILE_SIZE;
+    const pageid = view.getUint32(at, true);
+    return {
+      pageid: pageid || null,
+      birthName: str(view.getUint32(at + 4, true)) || null,
+      nativeName: str(view.getUint32(at + 8, true)) || null,
+      description: str(view.getUint32(at + 12, true)) || null,
+      links: pageid ? [{ kind: 'wikipedia', url: `https://en.wikipedia.org/?curid=${pageid}` }] : [],
+    };
+  }
+
   // ---- id lists ----------------------------------------------------------
   function readIds(id) {
     const section = sec(id);
@@ -315,6 +395,19 @@ export function openPack(source) {
       if (!range || index < 0 || index >= range[1]) return undefined;
       return rowAt(range[0] + index);
     },
+    cbdbProfile,
+    cbdbProfileById: id => {
+      const seq = idSeq(id);
+      return seq < 0 ? null : cbdbProfile(seq);
+    },
+    wikiProfile,
+    wikiProfileById: id => {
+      const seq = idSeq(id);
+      return seq < 0 ? null : wikiProfile(seq);
+    },
+    hasCbdbProfiles: () => !!cbdbProfileSection,
+    hasWikiProfiles: () => !!wikiProfileSection,
+    sections: () => [...sections].map(([id, section]) => ({ id, ...section })),
     fameOrder: () => readIds('FAME'),
     retired: () => readIds('RETR'),
     doc,

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{cspSource}}; script-src 'nonce-{{nonce}}'; img-src {{cspSource}} data:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{styleUri}}">
+  <title>{{fileName}} · 100B Cards Viewer</title>
+</head>
+<body data-page-size="{{pageSize}}">
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">100B</span>
+        <div class="brand-text">
+          <h1>cards.bin</h1>
+          <p id="summary">正在读取卡片数据…</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="metadataButton" class="secondary" type="button">数据信息</button>
+        <button id="copyRowButton" class="secondary" type="button" disabled>复制所选 JSON</button>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="筛选">
+      <label class="search">
+        <span>搜索</span>
+        <input id="search" type="search" placeholder="姓名、原名、称号、地点、QID、职业、人物 ID…" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="filters">
+        <label>来源
+          <select id="pool">
+            <option value="all">全部</option>
+            <option value="curated">精选</option>
+            <option value="extras">手写</option>
+            <option value="cbdb">CBDB</option>
+            <option value="wiki">维基</option>
+          </select>
+        </label>
+        <label>资料等级
+          <select id="merit">
+            <option value="all">全部</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+          </select>
+        </label>
+        <label>性别
+          <select id="female">
+            <option value="all">全部</option>
+            <option value="female">女</option>
+            <option value="male">男</option>
+          </select>
+        </label>
+        <label>国家 / 地区
+          <select id="country"><option value="all">全部</option></select>
+        </label>
+        <label>地区
+          <select id="region"><option value="all">全部</option></select>
+        </label>
+        <label>朝代
+          <select id="dynasty"><option value="all">全部</option></select>
+        </label>
+        <label>职业
+          <select id="occupation"><option value="all">全部</option></select>
+        </label>
+        <label>每页
+          <select id="pageSize">
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+            <option value="500">500</option>
+          </select>
+        </label>
+      </div>
+      <button id="resetButton" class="secondary" type="button">重置</button>
+    </section>
+
+    <section class="stats" id="stats" aria-live="polite">正在建立索引…</section>
+
+    <main class="content" id="content">
+      <section class="table-wrap">
+        <div class="pager">
+          <button id="prevTop" class="secondary" type="button" disabled>上一页</button>
+          <span id="pageLabelTop" class="page-label">—</span>
+          <button id="nextTop" class="secondary" type="button" disabled>下一页</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-seq" data-sort="seq">#</th>
+                <th class="col-name" data-sort="name">姓名</th>
+                <th class="col-title">称号 / 身份</th>
+                <th class="col-life">生卒</th>
+                <th class="col-dynasty" data-sort="dynasty">朝代</th>
+                <th class="col-country" data-sort="country">国家</th>
+                <th class="col-region">地区</th>
+                <th class="col-job">职业</th>
+                <th class="col-merit" data-sort="merit">等级</th>
+                <th class="col-source">来源</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="empty" class="empty" hidden>没有匹配的卡片</div>
+        </div>
+        <div class="pager">
+          <button id="prevBottom" class="secondary" type="button" disabled>上一页</button>
+          <span id="pageLabelBottom" class="page-label">—</span>
+          <button id="nextBottom" class="secondary" type="button" disabled>下一页</button>
+          <span class="hint">点击一行查看全部字段</span>
+        </div>
+      </section>
+
+      <aside class="detail" id="detail" hidden>
+        <div class="detail-head">
+          <div>
+            <h2 id="detailName">—</h2>
+            <p id="detailMeta" class="muted"></p>
+          </div>
+          <button id="closeDetail" class="icon-button" type="button" aria-label="关闭详情">×</button>
+        </div>
+        <dl id="detailFields" class="fields"></dl>
+        <section class="talents">
+          <h3>天赋</h3>
+          <div id="detailTalents" class="chips"></div>
+        </section>
+        <div id="detailProfile" class="profile-blocks"></div>
+        <section class="raw">
+          <div class="raw-head">
+            <h3>原始行</h3>
+            <button id="copyDetailButton" class="secondary small" type="button">复制 JSON</button>
+          </div>
+          <pre id="detailRaw"></pre>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h2 id="modalTitle">cards.bin 数据信息</h2>
+        <button id="closeModal" class="icon-button" type="button" aria-label="关闭">×</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script nonce="{{nonce}}" src="{{scriptUri}}"></script>
+</body>
+</html>

@@ -27,6 +27,13 @@ const wikiPath = join(projectRoot, 'data-src', 'world_people.jsonl');
 const wikiRows = existsSync(wikiPath)
   ? readFileSync(wikiPath, 'utf8').split('\n').filter(line => line.trim()).map(line => JSON.parse(line))
   : [];
+function readProfileFile(name) {
+  const path = join(projectRoot, 'data-src', name);
+  if (!existsSync(path)) return [];
+  return readFileSync(path, 'utf8').split('\n').filter(line => line.trim()).map(line => JSON.parse(line));
+}
+const cbdbProfiles = readProfileFile('profiles_cbdb.jsonl');
+const wikiProfiles = readProfileFile('profiles_wiki.jsonl');
 const bytes = readFileSync(join(projectRoot, 'src', 'data', 'cards.bin'));
 const pack = openPack(bytes);
 
@@ -115,6 +122,73 @@ for (const row of wikiRows) {
   if (actual[15].length !== 0) fail(`wiki ${row[0]} talents`);
 }
 
+// ---- per-source profiles -------------------------------------------------
+const round5 = value => Math.round(Number(value) * 100000);
+function canonCbdb(profile = {}) {
+  const exam = profile.exam && typeof profile.exam === 'object' ? profile.exam : null;
+  const coords = Array.isArray(profile.coords) ? [round5(profile.coords[0]), round5(profile.coords[1])] : null;
+  return JSON.stringify({
+    dynasty: profile.dynasty ?? null,
+    exam: exam ? { kind: exam.kind ?? null, year: exam.year ?? null, rank: exam.rank ?? null } : null,
+    zi: profile.zi ?? null,
+    hao: profile.hao ?? null,
+    shi: profile.shi ?? null,
+    note: profile.note ?? null,
+    age: profile.age ?? null,
+    coords,
+    ctext: profile.ctext ?? null,
+    ihp: profile.ihp ?? null,
+  });
+}
+function canonWiki(profile = {}) {
+  return JSON.stringify({
+    page: profile.page ?? null,
+    birthName: profile.birthName ?? null,
+    nativeName: profile.nativeName ?? null,
+    description: profile.description ?? null,
+  });
+}
+
+const cbdbProfileMap = new Map(cbdbProfiles.map(([id, value]) => [Number(id), value ?? {}]));
+if (cbdbProfileMap.size !== cbdbRows.length) fail(`cbdb profile rows: ${cbdbProfileMap.size} vs ${cbdbRows.length}`);
+for (const row of cbdbRows) {
+  const expected = cbdbProfileMap.get(row[0]);
+  const seq = pack.idSeq(row[0]);
+  const actual = seq >= 0 ? pack.cbdbProfile(seq) : null;
+  if (!expected || !actual) {
+    fail(`cbdb profile ${row[0]}: expected=${!! expected} actual=${!!actual}`);
+    continue;
+  }
+  if (canonCbdb(expected) !== canonCbdb(actual)) {
+    fail(`cbdb profile ${row[0]}: expected ${canonCbdb(expected)}, got ${canonCbdb(actual)}`);
+  }
+  if (expected.age !== undefined && expected.age !== null && !(Number.isInteger(expected.age) && expected.age >= 1 && expected.age <= 120)) {
+    fail(`cbdb profile ${row[0]} age ${expected.age}`);
+  }
+  if (expected.exam && expected.exam.year !== null && expected.exam.year !== undefined && !(Number.isInteger(expected.exam.year) && expected.exam.year >= 1 && expected.exam.year <= 1912)) {
+    fail(`cbdb profile ${row[0]} exam year ${expected.exam.year}`);
+  }
+  if (expected.note && expected.note.length > 1200) fail(`cbdb profile ${row[0]} note length`);
+}
+if (pack.cbdbProfile(0)) fail('cbdbProfile must not answer for curated rows');
+
+const wikiProfileMap = new Map(wikiProfiles.map(([id, value]) => [Number(id), value ?? {}]));
+if (wikiProfileMap.size !== wikiRows.length) fail(`wiki profile rows: ${wikiProfileMap.size} vs ${wikiRows.length}`);
+for (const row of wikiRows) {
+  const expected = wikiProfileMap.get(row[0]);
+  const seq = pack.idSeq(row[0]);
+  const actual = seq >= 0 ? pack.wikiProfile(seq) : null;
+  if (!expected || !actual) {
+    fail(`wiki profile ${row[0]}: expected=${!!expected} actual=${!!actual}`);
+    continue;
+  }
+  const normalized = { page: actual.pageid, birthName: actual.birthName, nativeName: actual.nativeName, description: actual.description };
+  if (canonWiki(expected) !== canonWiki(normalized)) {
+    fail(`wiki profile ${row[0]}: expected ${canonWiki(expected)}, got ${canonWiki(normalized)}`);
+  }
+}
+if (pack.wikiProfile(0)) fail('wikiProfile must not answer for curated rows');
+
 // ---- lists ---------------------------------------------------------------
 function eqIds(label, expected, actual) {
   if (!Array.isArray(actual) || expected.length !== actual.length) {
@@ -134,7 +208,7 @@ eqIds('retired', RETIRED_HISTORICAL_IDS, pack.retired());
 // ---- documents -----------------------------------------------------------
 const doc = pack.doc();
 const expectedDoc = {
-  version: 2,
+  version: 3,
   counts: {
     world: HISTORICAL_ROWS_ALL.length,
     extras: EXTRA_ROWS.length,
@@ -154,6 +228,8 @@ for (const key of ['version', 'counts', 'profiles', 'talentFixes', 'wishFixes', 
 if (!Array.isArray(doc.sources) || doc.sources.length !== 4) fail('doc.sources');
 if (!Array.isArray(doc.sources) || doc.sources.map(source => source.key).join(',') !== 'pantheon,cbdb,wikipedia,wikidata') fail('doc.sources keys');
 if (doc.wikiSelection && doc.wikiSelection.diedBefore !== 1900) fail('doc.wikiSelection');
+if (doc.profileSources?.cbdb?.count !== cbdbProfiles.length) fail(`doc.profileSources.cbdb ${doc.profileSources?.cbdb?.count}`);
+if (doc.profileSources?.wikipedia?.count !== wikiProfiles.length) fail(`doc.profileSources.wikipedia ${doc.profileSources?.wikipedia?.count}`);
 
 // ---- traditional names ---------------------------------------------------
 // CBDB reuses some simplified names with different traditional forms; the

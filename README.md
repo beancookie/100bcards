@@ -128,13 +128,23 @@ docs/                   README 使用的截图
 data-src/               已生成的策展数据源（不随包发布）
 datasets/               原始数据集（不随包发布）
 scripts/                本地服务器、构建、数据生成及冒烟测试脚本
+tools/                  VS Code 插件：cards.bin 查看器与游戏面板
 ```
 
 主题样式在游戏样式之后加载。人物卡在启动时解码自 `src/data/cards.bin`（自建二进制格式，含偏移索引；世界历史人物与策展覆盖会立即解码，CBDB 与维基人物池按需惰性解码），数据源与重新生成说明见 `data-src/README.md`；语言包按需加载，已加载的语言在当前页面内复用；非中文语言同时加载英文作为缺词回退。
 
+## VS Code 扩展
+
+`tools/` 下有两个独立插件，读取同一份 `src/data/cards.bin`：
+
+- `tools/vscode-cards`：只读查看器。打开任意名为 `cards.bin` 的文件（或运行 **100B Cards: Open cards.bin Viewer**），即可按来源、资料等级、国家/地区、地区、朝代筛选，并查看卡片详情与彼此独立的 CBDB / 维基档案块。
+- `tools/vscode-game`：可玩面板。运行 **100B Cards: Play** 打开与网页版一致的静态游戏；存档镜像到扩展存储，重新打开窗口后仍在，卡图与存档文件通过 VS Code 的保存对话框导出。
+
+两者都可以在各自目录运行 `npx @vscode/vsce package` 打包为 VSIX，再用 `code --install-extension <文件名>.vsix` 安装；开发、测试与同步说明见各自的 `README.md`。
+
 ## 数据来源
 
-人物卡打包在 `src/data/cards.bin`，由 `data-src/` 中的源文件生成。中国历史人物卡来自 **China Biographical Database Project (CBDB)**（哈佛大学），按 CC BY-NC-SA 4.0 许可使用；其中的简体/繁体姓名由 OpenCC 在构建时生成。世界历史人物选自 **Pantheon 2.0**，按 CC BY-SA 4.0 许可使用。另有一批已故人物来自 **English Wikipedia People Dataset**（CC BY-SA 3.0，Wikidata 标识符为 CC0），组成独立的惰性 R/SR/SSR 池，在普通、地区与主题卡包中以约 5–10% 的概率出现，不进入名人池或 UR 池。署名与许可信息同时写入二进制的元数据段。
+人物卡打包在 `src/data/cards.bin`，由 `data-src/` 中的源文件生成。中国历史人物卡来自 **China Biographical Database Project (CBDB)**（哈佛大学），按 CC BY-NC-SA 4.0 许可使用；其中的简体/繁体姓名由 OpenCC 在构建时生成。世界历史人物选自 **Pantheon 2.0**，按 CC BY-SA 4.0 许可使用。另有一批已故人物来自 **English Wikipedia People Dataset**（CC BY-SA 3.0，Wikidata 标识符为 CC0），组成独立的惰性 R/SR/SSR 池，在普通、地区与主题卡包中以约 5–10% 的概率出现，不进入名人池或 UR 池。署名与许可信息同时写入二进制的元数据段。二进制 v3 另有彼此独立的 CBDB 与维基人物档案段（旧版读取器会忽略），游戏内的“人物档案”对话框与 VS Code 查看器分别按数据源展示，不做字段合并。
 
 原始数据集体积很大，不纳入版本库，统一放在 `datasets/`：`cbdb.db`（中國歷代人物傳記資料庫 / CBDB 的 SQLite 快照）与 `english_wikipedia_people_0.ndjson` … `english_wikipedia_people_3.ndjson`（English Wikipedia People Dataset）。目录说明见 `datasets/README.md`。需要重新生成时运行：
 

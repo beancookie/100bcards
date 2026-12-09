@@ -77,5 +77,31 @@
     "name": 16,
     "duplicate": 61,
     "date": 0
+  },
+  "profiles": {
+    "format": "cbdb-profiles-v1",
+    "file": "profiles_cbdb.jsonl",
+    "rowCount": 12243,
+    "fields": {
+      "dynasty": "c_dynasty_chn (未詳 dropped)",
+      "exam": "{kind, year, rank} from ZZZ_ENTRY_DATA, highest credential per person",
+      "zi": "Courtesy name alt-names joined with 、",
+      "hao": "Studio/Style name alt-names joined with 、",
+      "shi": "Posthumous name alt-names joined with 、",
+      "age": "c_death_age, 1-120",
+      "coords": "[lat, lon] from ZZZ_BIOG_MAIN index-address coordinates",
+      "ctext": "ctext datawiki resource id parsed from c_hyperlink",
+      "ihp": "Academia Sinica IHP person id parsed from c_hyperlink",
+      "note": "c_notes, whitespace collapsed, capped at 1200 characters"
+    },
+    "coverage": {
+      "dynasty": 12241,
+      "exam": 7724,
+      "altNames": 10355,
+      "notes": 9277,
+      "links": 8341,
+      "coords": 11461,
+      "deathAge": 12235
+    }
   }
 }

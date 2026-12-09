@@ -21,7 +21,7 @@
  * License: CC BY-NC-SA 4.0. https://creativecommons.org/licenses/by-nc-sa/4.0/
  */
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Converter } from 'opencc-js';
 
@@ -140,6 +140,98 @@ function isHan(text) {
   return Array.from(text).every(isHanCharacter);
 }
 
+// --- per-person profile fields -------------------------------------------
+// Alt-name types that become the 字 / 号 / 谥 fields on the CBDB profile.
+const ALT_NAME_BUCKETS = new Map([
+  ['Courtesy name', 'zi'],
+  ['Studio name, Style name', 'hao'],
+  ['Posthumous Name', 'shi'],
+]);
+
+// Ordered by credential strength; the best row per person wins.
+const EXAM_RULES = [
+  [/^examination: military jinshi/i, 9, '武进士'],
+  [/^examination: jinshi/i, 10, '进士'],
+  [/passed metropolitan/i, 8, '贡士'],
+  [/^examination: juren/i, 7, '举人'],
+  [/^tribute student|graduate for excellence|on the supplementary list/i, 6, '贡生'],
+  [/^imperial academy student/i, 5, '监生'],
+  [/^school:|school student|supplementary student|licentiate|stipend student/i, 4, '生员'],
+  [/^yin privilege/i, 3, '荫补'],
+  [/^recommendation|imperial summons/i, 2, '荐举'],
+  [/^soldier|military merit|direct recruitment into military/i, 1, '行伍'],
+  [/^(examination|decree examination)/i, 1, '科举'],
+];
+
+function cleanRank(value) {
+  const text = String(value ?? '').replace(/\s+/g, '');
+  if (!text || text === '0' || text === '未詳') return null;
+  if (/^\d+$/.test(text)) {
+    const number = Number(text);
+    return number >= 1 && number <= 999 ? `第${number}名` : null;
+  }
+  return text.length <= 24 ? text : null;
+}
+
+function examOf(rows) {
+  let best = null;
+  for (const row of rows ?? []) {
+    const rule = EXAM_RULES.find(([pattern]) => pattern.test(String(row.c_entry_desc ?? '')));
+    if (!rule) continue;
+    const [, priority, kind] = rule;
+    const year = Number(row.c_year);
+    const validYear = Number.isInteger(year) && year >= 1 && year <= 1912 ? year : null;
+    const rank = cleanRank(row.c_exam_rank);
+    const score = priority * 1000 + (validYear ? 100 : 0) + (rank ? 40 : 0) - Math.min(39, Number(row.c_sequence) || 0);
+    if (!best || score > best.score) best = { score, kind, year: validYear, rank };
+  }
+  return best ? { kind: best.kind, year: best.year, rank: best.rank } : null;
+}
+
+// Only the two source links whose URL can be rebuilt from a small integer.
+function linksOf(rows) {
+  let ctext = null;
+  let ihp = null;
+  for (const row of rows ?? []) {
+    const value = String(row.c_hyperlink ?? '');
+    if (!value) continue;
+    if (ctext === null) {
+      const match = value.match(/[?&]res=(\d+)/);
+      if (match) ctext = Number(match[1]);
+    }
+    if (ihp === null) {
+      const match = value.match(/NO%3DNO(\d+)/i);
+      if (match) ihp = Number(match[1]);
+    }
+  }
+  return { ctext, ihp };
+}
+
+function cleanNotes(value) {
+  const text = String(value ?? '').replace(/\uFFFD/g, '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return text.length > 1200 ? `${text.slice(0, 1199)}…` : text;
+}
+
+function cleanLabel(value, max = 40) {
+  const text = simplifyWord(value ?? '').replace(/\s+/g, '');
+  if (!text || text === '未詳' || text === '未知') return null;
+  return text.length <= max ? text : null;
+}
+
+function joinAltNames(values) {
+  const seen = new Set();
+  const names = [];
+  for (const value of values ?? []) {
+    const name = simplifyWord(value);
+    if (!name || name.length > 20 || seen.has(name)) continue;
+    seen.add(name);
+    names.push(name);
+    if (names.length >= 8) break;
+  }
+  return names.length ? names.join('、') : null;
+}
+
 function readExistingNames() {
   const names = new Set();
   for (const filename of ['history.jsonl', 'extras.jsonl']) {
@@ -239,7 +331,8 @@ function build(args) {
     .prepare(
       `SELECT c_personid, c_name, c_name_chn, c_birthyear, c_deathyear,
               c_by_month, c_dy_month, c_by_day, c_dy_day, c_female,
-              c_index_addr_chn
+              c_index_addr_chn, c_dynasty_chn, c_death_age, c_notes,
+              x_coord, y_coord
          FROM ZZZ_BIOG_MAIN
         WHERE c_birthyear IS NOT NULL
           AND c_deathyear IS NOT NULL
@@ -299,9 +392,52 @@ function build(args) {
     if (!offices.has(row.c_personid)) offices.set(row.c_personid, []);
     offices.get(row.c_personid).push([row.c_sequence ?? -1, row.c_office_chn]);
   }
+
+  const altNames = new Map();
+  for (const row of db
+    .prepare(
+      `SELECT a.c_personid, a.c_alt_name_chn, a.c_name_type_desc
+         FROM ZZZ_ALTNAME_DATA a
+         JOIN cbdb_ids i ON i.id = a.c_personid
+        WHERE a.c_alt_name_chn IS NOT NULL
+          AND trim(a.c_alt_name_chn) <> ''`,
+    )
+    .all()) {
+    const bucket = ALT_NAME_BUCKETS.get(row.c_name_type_desc);
+    if (!bucket) continue;
+    if (!altNames.has(row.c_personid)) altNames.set(row.c_personid, { zi: [], hao: [], shi: [] });
+    altNames.get(row.c_personid)[bucket].push(row.c_alt_name_chn);
+  }
+
+  const entries = new Map();
+  for (const row of db
+    .prepare(
+      `SELECT e.c_personid, e.c_entry_desc, e.c_year, e.c_exam_rank, e.c_sequence
+         FROM ZZZ_ENTRY_DATA e
+         JOIN cbdb_ids i ON i.id = e.c_personid`,
+    )
+    .all()) {
+    if (!entries.has(row.c_personid)) entries.set(row.c_personid, []);
+    entries.get(row.c_personid).push(row);
+  }
+
+  const sources = new Map();
+  for (const row of db
+    .prepare(
+      `SELECT s.c_personid, s.c_hyperlink
+         FROM ZZZ_BIOG_SOURCE_DATA s
+         JOIN cbdb_ids i ON i.id = s.c_personid
+        WHERE s.c_hyperlink IS NOT NULL
+          AND trim(s.c_hyperlink) <> ''`,
+    )
+    .all()) {
+    if (!sources.has(row.c_personid)) sources.set(row.c_personid, []);
+    sources.get(row.c_personid).push(row);
+  }
   db.close();
 
   const rows = [];
+  const profileRows = [];
   const seenExact = new Set();
   let skippedName = 0;
   let skippedDuplicate = 0;
@@ -355,6 +491,36 @@ function build(args) {
     const romanization = String(candidate.c_name || '').trim() || null;
     const female = candidate.c_female ? 1 : 0;
 
+    const dynasty = cleanLabel(candidate.c_dynasty_chn, 12);
+    const exam = examOf(entries.get(pid));
+    const links = linksOf(sources.get(pid));
+    const note = cleanNotes(candidate.c_notes);
+    const ageValue = Number(candidate.c_death_age);
+    const age = Number.isInteger(ageValue) && ageValue >= 1 && ageValue <= 120 ? ageValue : null;
+    const x = Number(candidate.x_coord);
+    const y = Number(candidate.y_coord);
+    // ZZZ_BIOG_MAIN stores x_coord as longitude and y_coord as latitude, while
+    // the profile format keeps [lat, lon] for map links and the binary writer.
+    const coords = Number.isFinite(x) && Number.isFinite(y) && x > 0 && x <= 180 && y > -90 && y < 90
+      ? [Math.round(y * 100000) / 100000, Math.round(x * 100000) / 100000]
+      : null;
+    const names = altNames.get(pid) ?? { zi: [], hao: [], shi: [] };
+    const zi = joinAltNames(names.zi);
+    const hao = joinAltNames(names.hao);
+    const shi = joinAltNames(names.shi);
+    const profile = {};
+    if (dynasty) profile.dynasty = dynasty;
+    if (exam) profile.exam = exam;
+    if (zi) profile.zi = zi;
+    if (hao) profile.hao = hao;
+    if (shi) profile.shi = shi;
+    if (age) profile.age = age;
+    if (coords) profile.coords = coords;
+    if (links.ctext) profile.ctext = links.ctext;
+    if (links.ihp) profile.ihp = links.ihp;
+    if (note) profile.note = note;
+    profileRows.push([CBDB_ID_BASE + pid, profile]);
+
     rows.push([
       CBDB_ID_BASE + pid,
       name,
@@ -386,6 +552,8 @@ function build(args) {
   }
 
   rows.sort((left, right) => left[0] - right[0]);
+  profileRows.sort((left, right) => left[0] - right[0]);
+  const profilePath = join(dirname(outPath), 'profiles_cbdb.jsonl');
 
   const activeIds = new Set(
     readJsonLines(join(projectRoot, 'data-src', 'history.jsonl'))
@@ -418,6 +586,16 @@ function build(args) {
   const sortedCounts = (counts, numeric = false) => Object.fromEntries(
     [...counts.entries()].sort((left, right) => (numeric ? left[0] - right[0] : compareText(String(left[0]), String(right[0])))),
   );
+  const profileCoverage = { dynasty: 0, exam: 0, altNames: 0, notes: 0, links: 0, coords: 0, deathAge: 0 };
+  for (const [, profile] of profileRows) {
+    if (profile.dynasty) profileCoverage.dynasty += 1;
+    if (profile.exam) profileCoverage.exam += 1;
+    if (profile.zi || profile.hao || profile.shi) profileCoverage.altNames += 1;
+    if (profile.note) profileCoverage.notes += 1;
+    if (profile.ctext || profile.ihp) profileCoverage.links += 1;
+    if (profile.coords) profileCoverage.coords += 1;
+    if (profile.age) profileCoverage.deathAge += 1;
+  }
   const meta = {
     format: 'cbdb-jsonl-v1',
     version: 1,
@@ -451,6 +629,24 @@ function build(args) {
     categories: sortedCounts(categoryCounts, true),
     centuries: sortedCounts(centuryCounts, true),
     skipped: { name: skippedName, duplicate: skippedDuplicate, date: skippedDate },
+    profiles: {
+      format: 'cbdb-profiles-v1',
+      file: basename(profilePath),
+      rowCount: profileRows.length,
+      fields: {
+        dynasty: 'c_dynasty_chn (未詳 dropped)',
+        exam: '{kind, year, rank} from ZZZ_ENTRY_DATA, highest credential per person',
+        zi: 'Courtesy name alt-names joined with 、',
+        hao: 'Studio/Style name alt-names joined with 、',
+        shi: 'Posthumous name alt-names joined with 、',
+        age: 'c_death_age, 1-120',
+        coords: '[lat, lon] from ZZZ_BIOG_MAIN index-address coordinates',
+        ctext: 'ctext datawiki resource id parsed from c_hyperlink',
+        ihp: 'Academia Sinica IHP person id parsed from c_hyperlink',
+        note: 'c_notes, whitespace collapsed, capped at 1200 characters',
+      },
+      coverage: profileCoverage,
+    },
   };
 
   if (args.dryRun) {
@@ -459,9 +655,12 @@ function build(args) {
   }
 
   writeJsonLines(outPath, rows);
+  writeJsonLines(profilePath, profileRows);
   writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
   const size = statSync(outPath).size;
   console.log(`wrote ${outPath} (${(size / 1024 / 1024).toFixed(2)} MiB)`);
+  console.log(`wrote ${profilePath} (${statSync(profilePath).size} bytes)`);
+  console.log(`profile coverage: ${JSON.stringify(profileCoverage)}`);
   console.log(`wrote ${metaPath}`);
 }
 

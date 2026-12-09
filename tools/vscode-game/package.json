@@ -1,0 +1,69 @@
+{
+  "name": "100bcards-game",
+  "displayName": "100B Cards — 人类群星闪耀时",
+  "description": "Play 人类群星闪耀时 (Starry Hours of Humanity) inside VS Code: open card packs, discover people from world history, and keep your save in extension storage.",
+  "version": "0.1.0",
+  "publisher": "beancookie",
+  "private": true,
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beancookie/100bcards"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "cards",
+    "game",
+    "history",
+    "100bcards"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onCommand:100bcards.game.play",
+    "onCommand:100bcards.game.exportSave",
+    "onCommand:100bcards.game.importSave"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "100bcards.game.play",
+        "title": "Play",
+        "category": "100B Cards"
+      },
+      {
+        "command": "100bcards.game.exportSave",
+        "title": "Export Save (JSON)",
+        "category": "100B Cards"
+      },
+      {
+        "command": "100bcards.game.importSave",
+        "title": "Import Save (JSON)",
+        "category": "100B Cards"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "100bcards.game.play"
+        },
+        {
+          "command": "100bcards.game.exportSave"
+        },
+        {
+          "command": "100bcards.game.importSave"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "sync": "node scripts/sync-game.mjs",
+    "pretest": "node scripts/sync-game.mjs",
+    "test": "node test/extension.test.mjs",
+    "vscode:prepublish": "node scripts/sync-game.mjs"
+  }
+}

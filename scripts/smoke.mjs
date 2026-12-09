@@ -81,9 +81,33 @@ for (const target of roots) {
         wiki: view.getUint32(28, true),
       };
     });
-    if (header.version < 2) throw Error(`cards.bin version ${header.version}`);
+    if (header.version !== 3) throw Error(`cards.bin version ${header.version}, expected 3`);
     if (!header.total) throw Error('cards.bin has no cards');
     if (header.wiki !== expectedWiki) throw Error(`wiki count ${header.wiki} != ${expectedWiki}`);
+
+    // v3 keeps CBDB and Wikipedia profiles in separate optional sections.
+    const profiles = await page.evaluate(async () => {
+      const response = await fetch('src/data/cards.bin');
+      const buffer = await response.arrayBuffer();
+      const { openPack } = await import('./src/data/pack.js');
+      const pack = openPack(new Uint8Array(buffer));
+      const cbdb = pack.cbdbProfile(pack.worldCount);
+      const wiki = pack.wikiProfile(pack.worldCount + pack.cbdbCount);
+      return {
+        hasCbdb: pack.hasCbdbProfiles(),
+        hasWiki: pack.hasWikiProfiles(),
+        cbdb: cbdb ? Object.keys(cbdb).sort() : null,
+        wiki: wiki ? Object.keys(wiki).sort() : null,
+      };
+    });
+    if (!profiles.hasCbdb) throw Error('CBDB profile section is missing');
+    if (!profiles.hasWiki) throw Error('Wikipedia profile section is missing');
+    for (const key of ['dynasty', 'exam', 'zi', 'hao', 'shi', 'note', 'age', 'coords', 'links']) {
+      if (!profiles.cbdb?.includes(key)) throw Error(`CBDB profile lost ${key}`);
+    }
+    for (const key of ['pageid', 'birthName', 'nativeName', 'description', 'links']) {
+      if (!profiles.wiki?.includes(key)) throw Error(`Wikipedia profile lost ${key}`);
+    }
 
     const nativeBridge = await page.evaluate(() => Boolean(window.__100bNative));
     if (nativeBridge) throw Error('native bridge should stay idle on the web');

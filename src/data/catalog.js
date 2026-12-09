@@ -73,3 +73,12 @@ export function hantOf(name) {
 export function isHantName(name) {
   return pack ? pack.isHantName(name) : false;
 }
+
+// Per-source profiles, kept separate so each source shows its own fields.
+export function cbdbProfileOf(id) {
+  return pack ? pack.cbdbProfileById(id) : null;
+}
+
+export function wikiProfileOf(id) {
+  return pack ? pack.wikiProfileById(id) : null;
+}

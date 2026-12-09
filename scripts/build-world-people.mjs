@@ -51,6 +51,8 @@ const BORN_FIELDS = new Set(['born', 'date of birth', 'birth date', 'birthday'])
 const DIED_FIELDS = new Set(['died', 'date of death', 'death date', 'deathday']);
 const OCC_FIELDS = new Set(['occupation', 'occupation(s)', 'profession', 'professions']);
 const GENDER_FIELDS = new Set(['gender', 'sex']);
+const BIRTH_NAME_FIELDS = new Set(['birth name', 'birth_name', 'birthname', 'birth name(s)']);
+const NATIVE_NAME_FIELDS = new Set(['native name', 'native_name', 'nativename', 'native name(s)']);
 
 const MONTHS = {
   january: 1,
@@ -300,9 +302,16 @@ function parsePlace(value, name = '') {
   text = text.replace(AGE_RE, ' ');
   text = text.replace(DATE_DMY, ' ').replace(DATE_MDY, ' ').replace(DATE_MY, ' ');
   text = text.replace(MONTH_RE, ' ');
-  text = text.replace(/(?<![\p{L}\p{N}_])(?:c\.?|circa|ca\.?|born|baptised|baptized|aged?|age)(?![\p{L}\p{N}_])/giu, ' ');
+  // "c.890s"/"C. 376" marks an approximate date; only strip it before a
+  // number or at the start ("C. Madrid") so initials like "D. C." survive.
+  text = text.replace(/(?<![\p{L}\p{N}_])c\.(?=\s*\d)/giu, ' ');
+  text = text.replace(/^c\.(?=\s|$)\s*/iu, '');
+  text = text.replace(/(?<![\p{L}\p{N}_])(?:circa|ca\.?|c(?![\p{L}\p{N}_.])|born|baptised|baptized|aged?|age)(?![\p{L}\p{N}_])/giu, ' ');
   text = text.replace(/(?<![\p{L}\p{N}_])(?:after|before|between|from|until|since|about|around|near)(?![\p{L}\p{N}_])/giu, ' ');
-  text = text.replace(/(?<![\p{L}\p{N}_])(?:BCE|BC|CE|AD|AH)(?![\p{L}\p{N}_])/giu, ' ');
+  text = text.replace(/(?<![\p{L}\p{N}_])(?:B\.\s?C\.\s?E?\.?|C\.\s?E\.?)/gi, ' ');
+  text = text.replace(/(?<![\p{L}\p{N}_])(?:BCE|BC|CE|AD|AH|A\.\s?H\.?)(?![\p{L}\p{N}_])/giu, ' ');
+  // Infobox fragments often leave separators behind ("A.H. = Kufa", "/ /").
+  text = text.replace(/\s*[=\/\\|]\s*/g, ' ');
   text = text.replace(/\b[AB]\.[CD]\.?/gi, ' ');
   text = text.replace(/\b\d{1,4}(?:st|nd|rd|th)\b/gi, ' ');
   text = text.replace(/\b\d{1,4}(?:st|nd|rd|th)?\s+(?:century|centuries|millennium|millennia)\b/gi, ' ');
@@ -317,6 +326,8 @@ function parsePlace(value, name = '') {
   text = text.replace(/(?:[\s,;.\-–—]+(?:on|or|at|in|of|the|and|then|now|later)(?![\p{L}\p{N}_]))+\s*$/iu, '');
   text = trimPunctuation(text);
   if (Array.from(text).length > 120) text = `${truncate(text, 117).trimEnd()}...`;
+  // Drop fragments that are only punctuation, dates, or era markers.
+  if (!/\p{L}/u.test(text)) return '';
   return text;
 }
 
@@ -368,6 +379,14 @@ function cleanName(value) {
   return name;
 }
 
+// A compact name variant for the Wikipedia profile; rejects replacement
+// characters so a broken dump row never ships.
+function cleanProfileName(value) {
+  const text = cleanText(value).replace(/\s+/g, ' ').trim();
+  if (!text || text.includes('\ufffd')) return null;
+  return text.length > 120 ? `${text.slice(0, 119)}…` : text;
+}
+
 function curatedQids() {
   const qids = new Set();
   for (const filename of ['history.jsonl', 'extras.jsonl']) {
@@ -416,6 +435,9 @@ function processRecord(record, { beforeYear, minChars, maxAge, includeCn, skipQi
 
   const description = cleanText(record.description);
   if (FICTIONAL_RE.test(description)) return [null, 'fictional'];
+  const birthName = cleanProfileName(fieldText(firstField(info, BIRTH_NAME_FIELDS)));
+  const nativeName = cleanProfileName(fieldText(firstField(info, NATIVE_NAME_FIELDS)));
+  const page = Number(record.identifier);
 
   const name = cleanName(record.name);
   if (!name || name.includes('\ufffd')) return [null, 'bad_name'];
@@ -473,7 +495,19 @@ function processRecord(record, { beforeYear, minChars, maxAge, includeCn, skipQi
     occupation,
   ];
   return [
-    { row, qid, chars, birthYear, deathYear, region, category },
+    {
+      row,
+      qid,
+      chars,
+      birthYear,
+      deathYear,
+      region,
+      category,
+      page: Number.isInteger(page) && page > 0 ? page : 0,
+      description: description.length > 160 ? `${description.slice(0, 159)}…` : description,
+      birthName,
+      nativeName,
+    },
     null,
   ];
 }
@@ -662,6 +696,24 @@ async function main() {
     return;
   }
 
+  // Per-person Wikipedia profile: page id, name variants and the raw English
+  // short description. It is stored separately from the card row.
+  const profilePath = join(dirname(outputPath), 'profiles_wiki.jsonl');
+  const profileRows = candidates.map((item) => {
+    const profile = {};
+    if (item.page) profile.page = item.page;
+    if (item.birthName) profile.birthName = item.birthName;
+    if (item.nativeName) profile.nativeName = item.nativeName;
+    if (item.description) profile.description = item.description;
+    return [item.row[0], profile];
+  });
+  const profileCoverage = {
+    page: profileRows.filter(([, profile]) => profile.page).length,
+    birthName: profileRows.filter(([, profile]) => profile.birthName).length,
+    nativeName: profileRows.filter(([, profile]) => profile.nativeName).length,
+    description: profileRows.filter(([, profile]) => profile.description).length,
+  };
+
   const merits = new Map();
   const regions = new Map();
   const categories = new Map();
@@ -703,10 +755,23 @@ async function main() {
     categories: sortedObject(categories, true),
     centuries: sortedObject(centuries, true),
     skipped: sortedObject(skipped),
+    profiles: {
+      format: 'wiki-profiles-v1',
+      file: basename(profilePath),
+      rowCount: profileRows.length,
+      fields: {
+        page: 'MediaWiki page id (en.wikipedia.org/?curid=)',
+        birthName: 'infobox birth name',
+        nativeName: 'infobox native name',
+        description: 'raw English short description, capped at 160 characters',
+      },
+      coverage: profileCoverage,
+    },
   };
 
   if (!args.dryRun) {
     writeFileSync(outputPath, rows.map((row) => `${JSON.stringify(row)}\n`).join(''));
+    writeFileSync(profilePath, profileRows.map((row) => `${JSON.stringify(row)}\n`).join(''));
     writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
   }
 
@@ -720,6 +785,8 @@ async function main() {
     console.log(`skipped: ${JSON.stringify(sortedObject(skipped))}`);
     if (!args.dryRun) {
       console.log(`wrote ${outputPath} (${(statSync(outputPath).size / 1024 / 1024).toFixed(2)} MiB)`);
+      console.log(`wrote ${profilePath} (${(statSync(profilePath).size / 1024 / 1024).toFixed(2)} MiB)`);
+      console.log(`profile coverage: ${JSON.stringify(profileCoverage)}`);
       console.log(`wrote ${metaPath}`);
     }
   }

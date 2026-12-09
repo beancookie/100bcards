@@ -18,25 +18,25 @@
       "file": "english_wikipedia_people_0.ndjson",
       "bytes": 5368712726,
       "lines": 454501,
-      "seconds": 150.5
+      "seconds": 78.7
     },
     {
       "file": "english_wikipedia_people_1.ndjson",
       "bytes": 5368713724,
       "lines": 454795,
-      "seconds": 131.5
+      "seconds": 86.2
     },
     {
       "file": "english_wikipedia_people_2.ndjson",
       "bytes": 5368720211,
       "lines": 396285,
-      "seconds": 151.8
+      "seconds": 78.8
     },
     {
       "file": "english_wikipedia_people_3.ndjson",
       "bytes": 5142120995,
       "lines": 254404,
-      "seconds": 134.2
+      "seconds": 70.5
     }
   ],
   "lines": 1559985,
@@ -75,6 +75,25 @@
     "6": 56132
   },
   "centuries": {
+    "0": 137,
+    "100": 70,
+    "200": 86,
+    "300": 150,
+    "400": 135,
+    "500": 216,
+    "600": 348,
+    "700": 280,
+    "800": 331,
+    "900": 419,
+    "1000": 649,
+    "1100": 975,
+    "1200": 1356,
+    "1300": 1811,
+    "1400": 2014,
+    "1500": 4150,
+    "1600": 7705,
+    "1700": 10256,
+    "1800": 48450,
     "-3300": 1,
     "-2500": 1,
     "-2300": 1,
@@ -95,29 +114,10 @@
     "-400": 55,
     "-300": 76,
     "-200": 60,
-    "-100": 158,
-    "0": 137,
-    "100": 70,
-    "200": 86,
-    "300": 150,
-    "400": 135,
-    "500": 216,
-    "600": 348,
-    "700": 280,
-    "800": 331,
-    "900": 419,
-    "1000": 649,
-    "1100": 975,
-    "1200": 1356,
-    "1300": 1811,
-    "1400": 2014,
-    "1500": 4150,
-    "1600": 7705,
-    "1700": 10256,
-    "1800": 48450
+    "-100": 158
   },
   "skipped": {
-    "after_cutoff": 432661,
+    "after_cutoff": 432659,
     "bad_age": 502,
     "china": 1677,
     "curated_qid": 2209,
@@ -129,6 +129,23 @@
     "non_person_type": 615,
     "short_article": 2366,
     "topic_article": 12,
-    "unparsed_date": 10108
+    "unparsed_date": 10110
+  },
+  "profiles": {
+    "format": "wiki-profiles-v1",
+    "file": "profiles_wiki.jsonl",
+    "rowCount": 80010,
+    "fields": {
+      "page": "MediaWiki page id (en.wikipedia.org/?curid=)",
+      "birthName": "infobox birth name",
+      "nativeName": "infobox native name",
+      "description": "raw English short description, capped at 160 characters"
+    },
+    "coverage": {
+      "page": 80010,
+      "birthName": 586,
+      "nativeName": 654,
+      "description": 63750
+    }
   }
 }

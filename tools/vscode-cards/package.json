@@ -1,0 +1,85 @@
+{
+  "name": "cards-bin-viewer",
+  "displayName": "100B Cards — cards.bin Viewer",
+  "description": "Read-only viewer for src/data/cards.bin: browse, search and inspect the card data behind 人类群星闪耀时.",
+  "version": "0.2.0",
+  "publisher": "beancookie",
+  "private": true,
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beancookie/100bcards"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "cards",
+    "binary",
+    "viewer",
+    "100bcards"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onCustomEditor:100bcards.cardsBin",
+    "onCommand:100bcards.openCardsBin"
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "100bcards.cardsBin",
+        "displayName": "100B Cards Viewer",
+        "selector": [
+          {
+            "filenamePattern": "**/cards.bin"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "100bcards.openCardsBin",
+        "title": "100B Cards: Open cards.bin Viewer",
+        "category": "100B Cards"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "100bcards.openCardsBin",
+          "when": "resourceFilename == cards.bin",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "100bcards.openCardsBin"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "100B Cards Viewer",
+      "properties": {
+        "100bcards.cardsBin.pageSize": {
+          "type": "number",
+          "default": 100,
+          "enum": [
+            50,
+            100,
+            200,
+            500
+          ],
+          "description": "Rows per page in the cards.bin viewer."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "sync-pack": "node scripts/sync-pack.mjs",
+    "test": "node test/model.test.mjs && node test/extension.test.mjs"
+  }
+}

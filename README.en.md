@@ -124,13 +124,23 @@ docs/                   Screenshots used by the README
 data-src/               Generated authoring sources (not shipped)
 datasets/               Raw datasets (not shipped)
 scripts/                Server, build, data generation, and smoke test scripts
+tools/                  VS Code extensions: the cards.bin viewer and the playable game panel
 ```
 
 Theme styles load after the game styles. Character cards are decoded at startup from `src/data/cards.bin`, a small custom binary with an offset index: the curated world-history rows and curation overlays decode immediately, while the CBDB and Wikipedia pools stay lazy until drawn or viewed. Authoring sources and rebuild notes live in `data-src/README.md`. Language catalogs load on demand and are reused during the current page session. Non-Chinese languages also load English as a fallback for missing translations.
 
+## VS Code extensions
+
+Two independent extensions live under `tools/`, both reading the same `src/data/cards.bin`:
+
+- `tools/vscode-cards`: a read-only viewer. Open any file named `cards.bin` (or run **100B Cards: Open cards.bin Viewer**) to filter by source, merit, country/region, region, and dynasty, and to inspect card details plus separate CBDB / Wikipedia profile blocks.
+- `tools/vscode-game`: a playable panel. Run **100B Cards: Play** to open the same static game as the web build; saves are mirrored into extension storage and survive a window reload, while card images and save files are exported through VS Code save dialogs.
+
+Package either one from its own directory with `npx @vscode/vsce package`, then install it with `code --install-extension <file>.vsix`; development, test, and sync commands are documented in each `README.md`.
+
 ## Data sources
 
-Cards are packed into `src/data/cards.bin` from the sources in `data-src/`. Chinese historical cards are derived from the **China Biographical Database Project (CBDB)** at Harvard University and are used under CC BY-NC-SA 4.0; OpenCC generates the simplified and traditional name forms at build time. World-history selections come from **Pantheon 2.0** and are used under CC BY-SA 4.0. Additional deceased figures come from the **English Wikipedia People Dataset** (CC BY-SA 3.0) with Wikidata identifiers (CC0); they form a separate lazy R/SR/SSR pool that appears in about 5–10% of ordinary, regional, and themed pack draws and never enters the famous or UR pools. Attribution and license notes are embedded in the binary's metadata section.
+Cards are packed into `src/data/cards.bin` from the sources in `data-src/`. Chinese historical cards are derived from the **China Biographical Database Project (CBDB)** at Harvard University and are used under CC BY-NC-SA 4.0; OpenCC generates the simplified and traditional name forms at build time. World-history selections come from **Pantheon 2.0** and are used under CC BY-SA 4.0. Additional deceased figures come from the **English Wikipedia People Dataset** (CC BY-SA 3.0) with Wikidata identifiers (CC0); they form a separate lazy R/SR/SSR pool that appears in about 5–10% of ordinary, regional, and themed pack draws and never enters the famous or UR pools. Attribution and license notes are embedded in the binary's metadata section. Binary v3 also carries independent CBDB and Wikipedia profile sections (older readers ignore them); the in-game "person archive" dialog and the VS Code viewer present each source separately and never merge their fields.
 
 The raw datasets are large and are not committed. Keep them in `datasets/`: `cbdb.db` (the CBDB SQLite snapshot) and `english_wikipedia_people_0.ndjson` … `english_wikipedia_people_3.ndjson` (the English Wikipedia People Dataset). The folder layout is documented in `datasets/README.md`. To rebuild, run:
 

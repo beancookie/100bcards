@@ -32,11 +32,13 @@ import {
 } from './sources.mjs';
 
 const MAGIC = 0x31434231; // "1BC1" little-endian
-const VERSION = 2;
+const VERSION = 3;
 const HEADER_SIZE = 32;
 const DIRECTORY_ENTRY = 16;
 const CARD_SIZE = 64;
 const TALT_SIZE = 8;
+const CBDB_PROFILE_SIZE = 48;
+const WIKI_PROFILE_SIZE = 16;
 const NONE_U32 = 0xffffffff;
 const NONE_U16 = 0xffff;
 const NONE_U8 = 0xff;
@@ -71,6 +73,27 @@ const wikiRows = existsSync(wikiPath)
   : [];
 const wikiMetaPath = join(projectRoot, 'data-src', 'world_people.meta.json');
 const wikiMeta = existsSync(wikiMetaPath) ? JSON.parse(readFileSync(wikiMetaPath, 'utf8')) : null;
+
+// Optional per-source profile extensions. They are written by the two build
+// scripts next to their card rows and stay independent of each other.
+function readProfiles(name) {
+  const path = join(projectRoot, 'data-src', name);
+  if (!existsSync(path)) return new Map();
+  const map = new Map();
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    const entry = JSON.parse(line);
+    if (!Array.isArray(entry) || entry.length !== 2) throw new Error(`${name}: expected [cardId, profile]`);
+    const id = Number(entry[0]);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error(`${name}: bad card id ${entry[0]}`);
+    if (map.has(id)) throw new Error(`${name}: duplicate card id ${id}`);
+    map.set(id, entry[1] && typeof entry[1] === 'object' ? entry[1] : {});
+  }
+  return map;
+}
+const cbdbProfiles = readProfiles('profiles_cbdb.jsonl');
+const wikiProfiles = readProfiles('profiles_wiki.jsonl');
+
 for (const row of wikiRows) {
   if (!Array.isArray(row) || row.length !== 23) throw new Error(`wiki row shape: ${row?.[0]}`);
   if (row[0] < 200_000_000_000) throw new Error(`wiki id out of range: ${row[0]}`);
@@ -121,6 +144,10 @@ const regions = [];
 const regionIndex = new Map();
 const occupations = [];
 const occupationIndex = new Map();
+const dynasties = [];
+const dynastyIndex = new Map();
+const examKinds = [];
+const examKindIndex = new Map();
 function dict(table, tableIndex, value) {
   if (value === null || value === undefined) return NONE_U16;
   let index = tableIndex.get(value);
@@ -167,6 +194,72 @@ const records = cards.map(({ row, source, occupation }) => {
   };
 });
 
+// ---- profile extensions --------------------------------------------------
+// CBDB and Wikipedia profiles are independent: each file only fills its own
+// section, and a missing file simply means that source has no extra data.
+const cbdbIds = new Set(cbdbSorted.map(row => row[0]));
+const wikiIds = new Set(wikiSorted.map(row => row[0]));
+for (const id of cbdbProfiles.keys()) {
+  if (!cbdbIds.has(id)) throw new Error(`profiles_cbdb.jsonl: unknown card ${id}`);
+}
+for (const id of wikiProfiles.keys()) {
+  if (!wikiIds.has(id)) throw new Error(`profiles_wiki.jsonl: unknown card ${id}`);
+}
+
+const profileText = value => (typeof value === 'string' && value.trim() ? value : null);
+
+function profileCoords(id, value) {
+  if (value === null || value === undefined) return null;
+  if (!Array.isArray(value) || value.length !== 2) throw new Error(`profiles: ${id} has bad coords`);
+  const [lat, lon] = value.map(Number);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error(`profiles: ${id} has bad coords`);
+  if (!(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) throw new Error(`profiles: ${id} has out-of-range coords`);
+  if (lat === 0 && lon === 0) return null;
+  return [Math.round(lat * 100000), Math.round(lon * 100000)];
+}
+
+const cbdbProfileData = cbdbSorted.map(row => {
+  const profile = cbdbProfiles.get(row[0]);
+  if (!profile) return null;
+  const exam = profile.exam && typeof profile.exam === 'object' ? profile.exam : null;
+  const year = Number(exam?.year);
+  const rank = profileText(exam?.rank);
+  if (rank && rank.length > 40) throw new Error(`profiles_cbdb.jsonl: ${row[0]} has a long exam rank`);
+  const note = profileText(profile.note);
+  if (note && note.length > 1200) throw new Error(`profiles_cbdb.jsonl: ${row[0]} has a long note`);
+  const age = Number(profile.age);
+  const ctext = Number(profile.ctext);
+  const ihp = Number(profile.ihp);
+  const coords = profileCoords(row[0], profile.coords);
+  return {
+    dynasty: dict(dynasties, dynastyIndex, profileText(profile.dynasty)),
+    examKind: dict(examKinds, examKindIndex, profileText(exam?.kind)),
+    examYear: Number.isInteger(year) && year >= 1 && year <= 1912 ? year : 0,
+    rank: intern(rank),
+    age: Number.isInteger(age) && age >= 1 && age <= 120 ? age : 0,
+    zi: intern(profileText(profile.zi)),
+    hao: intern(profileText(profile.hao)),
+    shi: intern(profileText(profile.shi)),
+    note: intern(note),
+    lat: coords ? coords[0] : NONE_I32,
+    lon: coords ? coords[1] : NONE_I32,
+    ctext: Number.isInteger(ctext) && ctext > 0 ? ctext : NONE_U32,
+    ihp: Number.isInteger(ihp) && ihp > 0 ? ihp : NONE_U32,
+  };
+});
+
+const wikiProfileData = wikiSorted.map(row => {
+  const profile = wikiProfiles.get(row[0]);
+  if (!profile) return null;
+  const page = Number(profile.page);
+  return {
+    page: Number.isInteger(page) && page > 0 ? page : 0,
+    birthName: intern(profileText(profile.birthName)),
+    nativeName: intern(profileText(profile.nativeName)),
+    description: intern(profileText(profile.description)),
+  };
+});
+
 // ---- sections ------------------------------------------------------------
 const strBlob = Buffer.concat(strings.map(value => Buffer.from(value, 'utf8')));
 const strOffsets = [];
@@ -181,13 +274,57 @@ strSection.writeUInt32LE(strings.length, 0);
 strOffsets.forEach((offset, index) => strSection.writeUInt32LE(offset, 4 + index * 4));
 strBlob.copy(strSection, 4 + strOffsets.length * 4);
 
+// Fixed-size profile records. Missing values use the same sentinels as CARD.
+const cbdbProfileSection = cbdbProfileData.length
+  ? Buffer.alloc(cbdbProfileData.length * CBDB_PROFILE_SIZE)
+  : null;
+if (cbdbProfileSection) {
+  cbdbProfileData.forEach((profile, index) => {
+    const at = index * CBDB_PROFILE_SIZE;
+    cbdbProfileSection.writeUInt16LE(profile ? profile.dynasty : NONE_U16, at);
+    cbdbProfileSection.writeUInt16LE(profile ? profile.examKind : NONE_U16, at + 2);
+    cbdbProfileSection.writeUInt16LE(profile ? profile.examYear : 0, at + 4);
+    cbdbProfileSection.writeUInt8(profile ? profile.age : 0, at + 6);
+    cbdbProfileSection.writeUInt8(0, at + 7);
+    cbdbProfileSection.writeUInt32LE(profile ? profile.rank : NONE_U32, at + 8);
+    cbdbProfileSection.writeUInt32LE(profile ? profile.zi : NONE_U32, at + 12);
+    cbdbProfileSection.writeUInt32LE(profile ? profile.hao : NONE_U32, at + 16);
+    cbdbProfileSection.writeUInt32LE(profile ? profile.shi : NONE_U32, at + 20);
+    cbdbProfileSection.writeUInt32LE(profile ? profile.note : NONE_U32, at + 24);
+    cbdbProfileSection.writeInt32LE(profile ? profile.lat : NONE_I32, at + 28);
+    cbdbProfileSection.writeInt32LE(profile ? profile.lon : NONE_I32, at + 32);
+    cbdbProfileSection.writeUInt32LE(profile ? profile.ctext : NONE_U32, at + 36);
+    cbdbProfileSection.writeUInt32LE(profile ? profile.ihp : NONE_U32, at + 40);
+    cbdbProfileSection.writeUInt32LE(0, at + 44);
+  });
+}
+
+const wikiProfileSection = wikiProfileData.length
+  ? Buffer.alloc(wikiProfileData.length * WIKI_PROFILE_SIZE)
+  : null;
+if (wikiProfileSection) {
+  wikiProfileData.forEach((profile, index) => {
+    const at = index * WIKI_PROFILE_SIZE;
+    wikiProfileSection.writeUInt32LE(profile ? profile.page : 0, at);
+    wikiProfileSection.writeUInt32LE(profile ? profile.birthName : NONE_U32, at + 4);
+    wikiProfileSection.writeUInt32LE(profile ? profile.nativeName : NONE_U32, at + 8);
+    wikiProfileSection.writeUInt32LE(profile ? profile.description : NONE_U32, at + 12);
+  });
+}
+
 function encodeDict(table) {
   const buffer = Buffer.alloc(4 + table.length * 4);
   buffer.writeUInt32LE(table.length, 0);
   table.forEach((value, index) => buffer.writeUInt32LE(stringIndex.get(value), 4 + index * 4));
   return buffer;
 }
-const dictParts = [encodeDict(countries), encodeDict(regions), encodeDict(occupations)];
+const dictParts = [
+  encodeDict(countries),
+  encodeDict(regions),
+  encodeDict(occupations),
+  encodeDict(dynasties),
+  encodeDict(examKinds),
+];
 const dictSection = Buffer.concat(dictParts);
 
 const cardSection = Buffer.alloc(records.length * CARD_SIZE);
@@ -279,7 +416,7 @@ const fameSection = encodeIds(HISTORICAL_FAME_ORDER_ALL);
 const retiredSection = encodeIds(RETIRED_HISTORICAL_IDS);
 
 const docObject = {
-  version: 2,
+  version: 3,
   counts: {
     world: HISTORICAL_ROWS_ALL.length,
     extras: EXTRA_ROWS.length,
@@ -322,6 +459,21 @@ const docObject = {
     merit: wikiMeta.selection?.merit,
     meritThresholds: wikiMeta.meritThresholds,
   } : null,
+  // Each source keeps its own profile fields; there is no merged record.
+  profileSources: {
+    cbdb: cbdbProfileSection ? {
+      section: 'CXPR',
+      file: 'profiles_cbdb.jsonl',
+      count: cbdbProfileData.length,
+      fields: ['dynasty', 'exam{kind,year,rank}', 'zi', 'hao', 'shi', 'age', 'coords[lat,lon]', 'ctext', 'ihp', 'note'],
+    } : null,
+    wikipedia: wikiProfileSection ? {
+      section: 'WXPR',
+      file: 'profiles_wiki.jsonl',
+      count: wikiProfileData.length,
+      fields: ['page', 'birthName', 'nativeName', 'description'],
+    } : null,
+  },
   profiles: HISTORICAL_PROFILES,
   talentFixes: HISTORICAL_TALENT_FIXES,
   wishFixes: HISTORICAL_WISH_FIXES,
@@ -342,6 +494,8 @@ const sectionList = [
   ['IDIX', idSection, idOrder.length],
   ['TIER', tierSection, tierEntries.length],
   ['WTIR', wikiTierSection, wikiTierEntries.length],
+  ...(cbdbProfileSection ? [['CXPR', cbdbProfileSection, cbdbProfileData.length]] : []),
+  ...(wikiProfileSection ? [['WXPR', wikiProfileSection, wikiProfileData.length]] : []),
   ['FAME', fameSection, HISTORICAL_FAME_ORDER_ALL.length],
   ['RETR', retiredSection, RETIRED_HISTORICAL_IDS.length],
   ['DOC0', docSection, 1],
@@ -382,6 +536,8 @@ writeFileSync(outPath, output);
 console.log(`cards: ${records.length} (world ${HISTORICAL_ROWS_ALL.length}, extras ${EXTRA_ROWS.length}, cbdb ${cbdbRows.length}, wiki ${wikiCount})`);
 console.log(`strings: ${strings.length} (${(strBlob.length / 1024).toFixed(1)} KiB)`);
 console.log(`talents: ${talentEntries.length}, hant pairs: ${hantPairs.length}`);
+if (cbdbProfileSection) console.log(`cbdb profiles: ${cbdbProfileData.length}`);
+if (wikiProfileSection) console.log(`wiki profiles: ${wikiProfileData.length}`);
 console.log(`cbdb merit 1/2/3: ${tierEntries[1][1]}/${tierEntries[2][1]}/${tierEntries[3][1]}`);
 if (wikiCount) console.log(`wiki merit 1/2/3: ${wikiTierEntries[1][1]}/${wikiTierEntries[2][1]}/${wikiTierEntries[3][1]}`);
 console.log(`wrote ${outPath} (${(output.length / 1024 / 1024).toFixed(2)} MiB)`);

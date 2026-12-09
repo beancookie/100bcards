@@ -7,7 +7,7 @@ import { goalCopy } from './i18n/goals.js';
 import { createGameAudio } from './game/audio.js';
 import { createLevelWeights, LEVEL_CELLS, LEVEL_CHARGE, LEVEL_REFERENCE } from './game/level-rules.js';
 import { CHIANG_ID, BUFFETT_ID, MUSK_ID } from './game/constants.js';
-import { HISTORICAL_ROWS_ALL, RETIRED_HISTORICAL_IDS, HISTORICAL_FAME_ORDER_ALL, HISTORICAL_OCCUPATIONS, HISTORICAL_PROFILES, HISTORICAL_WISH_FIXES, HISTORICAL_WISH_REPLACEMENTS, HISTORICAL_EDITORIAL_TALENTS, historicalRow, hasHistoricalRow, cbdbTierCount, cbdbRowAt, wikiTierCount, wikiRowAt, hantOf, isHantName } from './data/catalog.js';
+import { HISTORICAL_ROWS_ALL, RETIRED_HISTORICAL_IDS, HISTORICAL_FAME_ORDER_ALL, HISTORICAL_OCCUPATIONS, HISTORICAL_PROFILES, HISTORICAL_WISH_FIXES, HISTORICAL_WISH_REPLACEMENTS, HISTORICAL_EDITORIAL_TALENTS, historicalRow, hasHistoricalRow, cbdbTierCount, cbdbRowAt, wikiTierCount, wikiRowAt, hantOf, isHantName, cbdbProfileOf, wikiProfileOf } from './data/catalog.js';
 import { NL_TOK, NL_HAN, NL_LOCAL, NL_EARLY, S2T, S2T_PHRASES, S2T_NAME } from './data/names.js';
 import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS, REGIONAL_RESERVES } from './data/generation.js';
 import { createLanguageLoader } from './i18n/loader.js';
@@ -819,6 +819,9 @@ function historicalIdentity(row){
   };
   historical.tags=curatedTalents(HISTORICAL_EDITORIAL_TALENTS[id])
     .sort((a,b)=>a.rank-b.rank);
+  // Per-source profiles stay separate; each is rendered in its own block.
+  historical.cbdbProfile=cbdbProfileOf(id);
+  historical.wikiProfile=wikiProfileOf(id);
   // The original estimates still feed the six-attribute model for legacy cards.
   historical.attributeTags=historicalProfile(id)?null:
     (id===CHIANG_ID?talents.map(([i,rank,tier])=>({i,rank,tier})):
@@ -4104,7 +4107,7 @@ function i18nWishes(lang,M){
 const I18N_PATS=[
   ['lv',/^([\d,]+) 级$/],['lvSplash',/^([\d,]+)级$/],['pts',/^([\d,]+) 分$/],['cards',/^([\d,]+)张$/],['times',/^([\d,]+) ?次$/],['countX',/^×([\d,]+)$/],
   ['birthplace',/^出生于(.+)$/],
-  ['bornDBC',/^公元前([\d,]+)年([\d,]+)月([\d,]+)日出生$/],['bornD',/^公元([\d,]+)年([\d,]+)月([\d,]+)日出生$/],['yearAD',/^公元([\d,]+)年$/],['yearsM',/^年([\d,]+)个月$/],['quote',/^「(.+)」$/],['rankOf',/^第 ([\d,]+) 名 \/ ([\d,]+) 人$/],['rankN',/^第 ([\d,]+) 名$/],['peopleN',/^([\d,]+) 人$/],['beyond',/^超越了 ([\d.]+)% 的人类。$/],['tooEarly',/^(.+)要到 (-?\d+) 年前后才出现。$/],
+  ['bornDBC',/^公元前([\d,]+)年([\d,]+)月([\d,]+)日出生$/],['bornD',/^公元([\d,]+)年([\d,]+)月([\d,]+)日出生$/],['yearAD',/^公元([\d,]+)年$/],['yearsM',/^年([\d,]+)个月$/],['quote',/^「(.+)」$/],['rankOf',/^第 ([\d,]+) 名 \/ ([\d,]+) 人$/],['rankN',/^第 ([\d,]+) 名$/],['examRank',/^第([\d,]+)名$/],['peopleN',/^([\d,]+) 人$/],['beyond',/^超越了 ([\d.]+)% 的人类。$/],['tooEarly',/^(.+)要到 (-?\d+) 年前后才出现。$/],
   ['bornBC',/^公元前([\d,]+)年出生$/],['bornMBC',/^公元前([\d,]+)年([\d,]+)月出生$/],['bornM',/^公元([\d,]+)年([\d,]+)月出生$/],['topOf',/^全人类排名前([\d,]+)分之一$/],['born',/^(?:公元)?([\d,]+)年出生$/],['yearBC',/^公元前([\d,]+)年$/],['year',/^([\d,]+)年$/],
   ['ageY',/^([\d,]+)岁$/],['ageYM',/^([\d,]+)岁([\d,]+)个月$/],['ageM',/^([\d,]+)个月$/],['yearsMonths',/^岁([\d,]+)个月$/],
   ['collected',/^已收录 ([\d,]+) 张卡 · ([\d,]+) 张已收藏$/],['rankAria',/^(\w+) ([\d,]+)，查看卡片排名$/],
@@ -4841,6 +4844,7 @@ function renderPerson(p,source,animate=false,cue=null){
   const shown=tagsPerRow();
   const tags=p.tags.slice(0,shown).map(tagMarkup).join('')+(p.tags.length>shown?`<button class="ability-more" data-more-tags>查看更多<b>${p.tags.length}</b></button>`:'');
   const historical=p.historical;
+  const archiveSources=historical?[historical.cbdbProfile?'CBDB':null,historical.wikiProfile?'维基':null].filter(Boolean):[];
   const lifeKnown=p.life!==null;
   const lifeTier=lifespanTier(p.life);
   const lifeRarity=RARITIES[lifeTier].key;
@@ -4857,7 +4861,7 @@ function renderPerson(p,source,animate=false,cue=null){
     ${lifeKnown?`<div class="life-line ${lifeTier?lifeRarity:''}" role="progressbar" aria-label="已度过的寿命" aria-valuenow="${Math.round(100*p.age/p.life)}"><i style="width:${(100*p.age/p.life).toFixed(2)}%"></i></div>`: ''}
     ${p.wish?`<p class="wish"><b>此时的愿望</b>「${safe(p.wish)}」</p>`:''}
     ${radarMarkup(p.attributes)}
-    <div class="tags-heading"><strong>天赋</strong></div>${tags?`<div class="tag-row${shown===2?' two':''}">${tags}</div>`:`<p class="no-rare">无</p>`}</div></div></div></div>`);
+    <div class="tags-heading"><strong>天赋</strong></div>${tags?`<div class="tag-row${shown===2?' two':''}">${tags}</div>`:`<p class="no-rare">无</p>`}${archiveSources.length?`<div class="archive-row"><button type="button" class="archive-link" data-archive>人物档案</button></div>`:''}</div></div></div></div>`);
   if(reveal&&p.tier)prepareCardBackArt();
   const portraitBox=card.querySelector('.portrait'),baseCanvas=portraitBox.querySelector('canvas');
   portrait(baseCanvas,p);
@@ -5695,6 +5699,52 @@ function lifeDetails(person){
   const approximate='';
   placementDetails('寿命排名',lifespanTier(person.life),approximate+formatAge(person.life).replace(/<\/?strong>/g,''),lifespanPlacement(person.life));
 }
+function archiveField(label,value,html=false){
+  if(value===null||value===undefined||value==='')return '';
+  return `<div class="archive-field"><dt>${safe(label)}</dt><dd>${html?value:safe(value)}</dd></div>`;
+}
+// CBDB and Wikipedia are shown as two independent blocks: each keeps its own
+// fields, attribution and links, and either block can be absent.
+function archiveDialog(person){
+  const historical=person?.historical;
+  if(!historical)return;
+  const blocks=[];
+  const cbdb=historical.cbdbProfile;
+  if(cbdb){
+    const exam=cbdb.exam;
+    const examHtml=exam?[`<span>${safe(exam.kind)}</span>`,exam.year?`<span>${exam.year}年</span>`:null,exam.rank?`<span>${safe(exam.rank)}</span>`:null].filter(Boolean).join(' · '):null;
+    const fields=[
+      archiveField('朝代',cbdb.dynasty),
+      archiveField('享年',cbdb.age?`${cbdb.age}岁`:null),
+      archiveField('字',cbdb.zi),
+      archiveField('号',cbdb.hao),
+      archiveField('谥号',cbdb.shi),
+      archiveField('科举',examHtml,true),
+    ].join('');
+    const links=[];
+    if(cbdb.coords){
+      const [lat,lon]=cbdb.coords;
+      links.push(`<a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=8/${lat}/${lon}" target="_blank" rel="noopener">在地图上查看<span class="archive-coord">${lat.toFixed(2)}°, ${lon.toFixed(2)}°</span></a>`);
+    }
+    for(const link of cbdb.links??[]){
+      if(link.kind==='ctext')links.push(`<a href="${safe(link.url)}" target="_blank" rel="noopener">中国哲学书电子化计划</a>`);
+      else if(link.kind==='ihp')links.push(`<a href="${safe(link.url)}" target="_blank" rel="noopener">中研院史语所</a>`);
+    }
+    blocks.push(`<section class="archive-block cbdb" aria-labelledby="archiveCbdb"><div class="archive-head"><h3 id="archiveCbdb">CBDB 人物档案</h3><span class="archive-tag">CBDB</span></div>${fields?`<dl class="archive-fields">${fields}</dl>`:''}${links.length?`<p class="archive-links">${links.join('')}</p>`:''}${cbdb.note?`<details class="archive-note"><summary>CBDB 备注 <span>${number(cbdb.note.length)}</span></summary><p>${safe(cbdb.note)}</p></details>`:''}<p class="archive-src">资料来源：中国历代人物传记资料库（CBDB）· CC BY-NC-SA 4.0</p></section>`);
+  }
+  const wiki=historical.wikiProfile;
+  if(wiki){
+    const fields=[
+      archiveField('本名',wiki.birthName),
+      archiveField('母语名',wiki.nativeName),
+    ].join('');
+    const links=[];
+    for(const link of wiki.links??[])if(link.kind==='wikipedia')links.push(`<a href="${safe(link.url)}" target="_blank" rel="noopener">在维基百科查看</a>`);
+    blocks.push(`<section class="archive-block wiki" aria-labelledby="archiveWiki"><div class="archive-head"><h3 id="archiveWiki">维基百科</h3><span class="archive-tag">Wikipedia</span></div>${fields?`<dl class="archive-fields">${fields}</dl>`:''}${wiki.description?`<p class="archive-desc" lang="en">${safe(wiki.description)}</p>`:''}${links.length?`<p class="archive-links">${links.join('')}</p>`:''}<p class="archive-src">资料来源：Wikipedia（英文）· CC BY-SA 3.0</p></section>`);
+  }
+  if(!blocks.length)return;
+  openDialog('人物档案',`<div class="archive-blocks">${blocks.join('')}</div>`);
+}
 function rules(){
   openDialog('开包说明','<p>每包一张。点击卡包，或向右拖动封口即可撕开。撕到一半松手会回弹。</p><p>相同编号代表同一人，年龄可不同。</p>');
 }
@@ -5885,6 +5935,7 @@ card.addEventListener('click',event=>{
   if(batchOpening)return;
   const target=cardTarget(event);
   if(target.closest('[data-more-tags]')){allTags();return;}
+  if(target.closest('[data-archive]')){archiveDialog(viewed);return;}
   if(target.closest('[data-life-rank]')){lifeDetails(viewed);return;}
   const tag=target.closest('[data-ability]');
   if(tag)abilityDetails(Number(tag.dataset.ability));
