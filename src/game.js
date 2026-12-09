@@ -3431,12 +3431,16 @@ const RANK_SOURCES=ABILITIES.concat(ATTRIBUTES).map(entry=>({
 }));
 const INNATE_RANK_SOURCES=RANK_SOURCES.slice(0,TRAITS.length);
 const HISTORICAL_TIERS=Array.from({length:RARITIES.length},()=>[]);
+// Every curated identity that has a card in a tier, so a filtered pack can
+// offer the same pool as an unfiltered one instead of only the few curated names.
+const HISTORICAL_TIER_IDS=Array.from({length:RARITIES.length},()=>new Set());
 for(const [id] of HISTORICAL_ROWS){
   const identity=identityOf(id),ages=historicalAgeBoundaries(identity);
   for(let i=1;i<ages.length;i++){
     const start=ages[i-1],span=ages[i]-start;
     const {tier,score}=snapshot(identity,start);
     HISTORICAL_TIERS[tier].push([span/(identity.maxAge+1),{identity,start,span,score}]);
+    HISTORICAL_TIER_IDS[tier].add(identity.id);
   }
 }
 const drawFamousPack=createFamousDraw(HISTORICAL_TIERS,retiredHistoricalIds,birthGroup,snapshot);
@@ -3456,13 +3460,13 @@ function ownedHistoricalStages(keys){
 }
 // A CBDB or Wikipedia person is drawn at a random lived age inside the pack's
 // age range. Both pools expose each rarity as a contiguous range of CARD rows.
-function drawExtraCandidate(countAt,rowAt,tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=80}={}){
+function drawExtraCandidate(countAt,rowAt,tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=80,excludeIds=null}={}){
   const count=countAt(tier);
   if(!count)return null;
   for(let n=0;n<tries;n++){
     const row=rowAt(tier,Math.floor(rng()*count));
     const identity=historicalIdentity(row);
-    if(retiredHistoricalIds.has(identity.id)||groups&&!groups.includes(birthGroup(identity)))continue;
+    if(retiredHistoricalIds.has(identity.id)||excludeIds?.has(identity.id)||groups&&!groups.includes(birthGroup(identity)))continue;
     const min=ageRange?Math.max(0,ageRange[0]):0;
     const max=ageRange?Math.min(identity.maxAge,ageRange[1]):identity.maxAge;
     if(min>max)continue;
@@ -3482,14 +3486,14 @@ function drawWikiCandidate(tier,options){
 // below only ever return people that exist in cards.bin. The simulated 100
 // billion population is still readable for old saves, but never drawn.
 const NORMAL_POOL_TRIES=1200;
-function drawCuratedCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=120}={}){
+function drawCuratedCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=120,excludeIds=null}={}){
   const base=HISTORICAL_TIERS[tier];
   if(!base?.length)return null;
   const pool=groups?base.filter(([,entry])=>groups.includes(birthGroup(entry.identity))):base;
   if(!pool.length)return null;
   for(let n=0;n<tries;n++){
     const {identity,start,span}=weighted(pool,rng);
-    if(retiredHistoricalIds.has(identity.id))continue;
+    if(retiredHistoricalIds.has(identity.id)||excludeIds?.has(identity.id))continue;
     const min=ageRange?Math.max(0,ageRange[0]):0;
     const max=ageRange?Math.min(identity.maxAge,ageRange[1]):identity.maxAge;
     if(min>max)continue;
@@ -3499,10 +3503,10 @@ function drawCuratedCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true
   }
   return null;
 }
-function drawRealCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=NORMAL_POOL_TRIES}={}){
+function drawRealCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ageRange=null,rng=Math.random,tries=NORMAL_POOL_TRIES,excludeIds=null}={}){
   const t=Math.max(1,Math.min(4,tier));
-  if(t===4)return drawHistoricalUR(owned,{groups,accepts,ageRange,rng});
-  const options={groups,owned,accepts,ageRange,rng,tries};
+  if(t===4)return drawHistoricalUR(owned,{groups,accepts,ageRange,rng,excludeIds});
+  const options={groups,owned,accepts,ageRange,rng,tries,excludeIds};
   const sources=[];
   if(HISTORICAL_TIERS[t]?.length)sources.push([HISTORICAL_TIER_MASS[t],()=>drawCuratedCandidate(t,options)]);
   if(cbdbTierCount(t))sources.push([cbdbTierCount(t),()=>drawCbdbCandidate(t,options)]);
@@ -3516,9 +3520,9 @@ function drawRealCandidate(tier,{groups=null,owned=new Set(),accepts=()=>true,ag
   }
   return null;
 }
-function drawNamedCandidate(tier,weights,owned=new Set(),groups=null){
+function drawNamedCandidate(tier,weights,owned=new Set(),groups=null,excludeIds=null){
   if(!weights[tier])return null;
-  return drawRealCandidate(tier,{groups,owned});
+  return drawRealCandidate(tier,{groups,owned,excludeIds});
 }
 // Filtered (country / era / themed) packs need a stable pool to sample from.
 // Build a light id index lazily the first time one is opened.
@@ -3527,6 +3531,11 @@ function realIndex(){
   if(REAL_INDEX)return REAL_INDEX;
   const list=[];
   for(let tier=1;tier<=3;tier++){
+    for(const id of HISTORICAL_TIER_IDS[tier]){
+      if(retiredHistoricalIds.has(id))continue;
+      const identity=identityOf(id);
+      list.push({id,tier,country:identity.historical?.country,region:identity.region,birthMonth:identity.birthMonth,female:identity.female?1:0});
+    }
     for(let i=0;i<cbdbTierCount(tier);i++){
       const row=cbdbRowAt(tier,i);
       if(!retiredHistoricalIds.has(row[0]))list.push({id:row[0],tier,country:row[11],region:row[10],birthMonth:row[4],female:row[12]?1:0});
@@ -3552,15 +3561,10 @@ function filterPool(tier,f){
   FILTER_POOLS.set(key,pool);
   return pool;
 }
-function drawFilteredReal(tier,f,owned,fits,rng=Math.random){
+function drawFilteredReal(tier,f,owned,fits,rng=Math.random,excludeIds=null){
   const t=Math.max(1,Math.min(4,tier));
-  // Country packs use the recorded country as the hard filter; profiles and
-  // places would only thin an already sparse pool further.
-  const geo={...f,profiles:null,places:null};
-  const accepts=p=>(!f.countries||f.countries.includes(p.historical?.country))&&filterAccepts(geo,p)&&fits(p);
-  if(t===4)return drawHistoricalUR(owned,{accepts,ageRange:f.age,rng});
-  const curated=drawCuratedCandidate(t,{owned,accepts,ageRange:f.age,rng,tries:180});
-  if(curated)return curated;
+  // The pool mixes the curated people with CBDB and Wikipedia, so a country
+  // pack no longer draws from the handful of curated names in that country.
   const pool=filterPool(t,f);
   if(!pool.length)return null;
   // Prefer someone new, but a thin country or theme should still honour its
@@ -3570,6 +3574,7 @@ function drawFilteredReal(tier,f,owned,fits,rng=Math.random){
     for(let n=0;n<tries;n++){
       const entry=pool[(start+n)%pool.length];
       const identity=identityOf(entry.id);
+      if(excludeIds?.has(identity.id))continue;
       if(f.countries){if(!f.countries.includes(identity.historical.country))continue;}
       else if(!filterAccepts(f,identity))continue;
       for(const age of filterAges(f,identity,true)){
@@ -3634,8 +3639,8 @@ function drawGifted(tier,group,owned){
   }
   return null;
 }
-function drawTierCandidate(tier,group,owned){
-  return drawRealCandidate(tier,{groups:group===undefined?null:[group],owned:owned??new Set()});
+function drawTierCandidate(tier,group,owned,excludeIds=null){
+  return drawRealCandidate(tier,{groups:group===undefined?null:[group],owned:owned??new Set(),excludeIds});
 }
 
 // Weighted simulated population score frequencies, excluding named records.
@@ -3816,25 +3821,25 @@ function validDramaQueue(keys){
 function requiredDrama(state){
   return Math.max(0,...state.targets.map((target,i)=>state.left[i]===1?target:0));
 }
-function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames=new Set(),owned=new Set(),groups=null,keepUR=false,cbdbChance=0,wikiChance=0){
+function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames=new Set(),owned=new Set(),groups=null,keepUR=false,cbdbChance=0,wikiChance=0,excludeIds=null){
   if(!weights.some(w=>w>0))weights=[0,1,0,0,0];
   const tier=rollCardTier(weights);
   const minimum=requiredDrama(state);
   const group=groups?weighted(BIRTH_GROUP_WEIGHTS.filter(([,g])=>groups.includes(g)),Math.random):rollBirthGroup();
-  const named=tier===4?drawHistoricalUR(owned,{groups,allowOutside:keepUR}):drawNamedCandidate(tier,weights,owned,groups);
+  const named=tier===4?drawHistoricalUR(owned,{groups,allowOutside:keepUR,excludeIds}):drawNamedCandidate(tier,weights,owned,groups,excludeIds);
   const queue=state.queue.slice();
   if(named)queue.push(personKey(named));
   if(cbdbChance&&tier>0&&tier<4&&!named&&(!groups||groups.includes(3))&&Math.random()<cbdbChance){
-    const person=drawCbdbCandidate(tier,{groups,owned,accepts:p=>!recentNames.has(p.name)&&dramaScore(p)>=minimum});
+    const person=drawCbdbCandidate(tier,{groups,owned,excludeIds,accepts:p=>!recentNames.has(p.name)&&dramaScore(p)>=minimum});
     if(person)return {person:availableWish(person,new Set(seenWishes.slice(-RECENT_WISH_LIMIT))),queue};
   }
   if(wikiChance&&tier>0&&tier<4&&!named&&Math.random()<wikiChance){
-    const person=drawWikiCandidate(tier,{groups,owned,accepts:p=>!recentNames.has(p.name)&&dramaScore(p)>=minimum});
+    const person=drawWikiCandidate(tier,{groups,owned,excludeIds,accepts:p=>!recentNames.has(p.name)&&dramaScore(p)>=minimum});
     if(person)return {person:availableWish(person,new Set(seenWishes.slice(-RECENT_WISH_LIMIT))),queue};
   }
   for(const [i,key] of queue.entries()){
     const person=loadPerson(key);
-    if(!person.historical||person.tier!==tier||owned.has(personKey(person))||groups&&!groups.includes(birthGroup(person)))continue;
+    if(!person.historical||person.tier!==tier||owned.has(personKey(person))||excludeIds?.has(person.id)||groups&&!groups.includes(birthGroup(person)))continue;
     if(dramaScore(person)<minimum){
       const nearEnd=snapshot(person,person.maxAge);
       if(nearEnd.tier!==tier||dramaScore(nearEnd)<minimum)continue;
@@ -3846,15 +3851,15 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
   }
   if(tier===4){
     if(named)return {person:named,queue:queue.filter(key=>key!==personKey(named))};
-    return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<4?w:0),recentNames,owned,groups,false,cbdbChance,wikiChance);
+    return drawDramaticPack(state,seenWishes,weights.map((w,i)=>i<4?w:0),recentNames,owned,groups,false,cbdbChance,wikiChance,excludeIds);
   }
   const seen=new Set(seenWishes.slice(-RECENT_WISH_LIMIT));
   const preferred=minimum||(Math.random()<.48?2:0);
   // candidates from another birthplace are rejected cheaply, so a small region gets many more of them
   for(let i=0,tried=0;i<8000&&tried<480;i++){
-    const person=drawTierCandidate(tier,group,owned);
+    const person=drawTierCandidate(tier,group,owned,excludeIds);
     if(person)tried++;
-    if(!person||person.tier!==tier||recentNames.has(person.name)||owned.has(personKey(person)))continue;
+    if(!person||person.tier!==tier||recentNames.has(person.name)||owned.has(personKey(person))||excludeIds?.has(person.id))continue;
     if(dramaScore(person)<preferred){
       if(preferred<6||person.life===null)continue;
       const late=snapshot(person,person.maxAge);
@@ -3866,13 +3871,14 @@ function drawDramaticPack(state,seenWishes,weights=BASE_CARD_WEIGHTS,recentNames
   // Real pools only: a thin region falls back to its own tier, then lower
   // tiers, then any recorded person. Never a simulated 100-billion person.
   for(let t=tier;t>=1;t--){
-    const person=drawRealCandidate(t,{groups,owned});
+    const person=drawRealCandidate(t,{groups,owned,excludeIds});
     if(person)return {person:availableWish(person,seen),queue};
   }
   for(let t=4;t>=1;t--){
-    const person=drawRealCandidate(t,{owned});
+    const person=drawRealCandidate(t,{owned,excludeIds});
     if(person)return {person:availableWish(person,seen),queue};
   }
+  // Every recorded person is already in this pack: repeat one rather than fail.
   const person=drawRealCandidate(1,{owned:new Set()});
   return {person:availableWish(person,seen),queue};
 }
@@ -3963,8 +3969,20 @@ function normalizeSave(raw){
   // a pre-drawn pack keeps all of its cards, so neither a reload nor a detour can redraw it
   const readPending=p=>validPack(p?.cards)?{cards:p.cards.slice(0,1),queue:validDramaQueue(p.queue),name:typeof p.name==='string'?p.name.slice(0,20):undefined,wishId:p.wishId,pack:validPackKey(p.pack)?p.pack:'base:1',
     rest:Array.isArray(p.rest)&&p.rest.length<10&&p.rest.every(c=>c&&validPack([c.key])&&Number.isInteger(c.tier))?p.rest.map(c=>({key:c.key,wishId:c.wishId,queue:validDramaQueue(c.queue),tier:c.tier===4?loadPerson(c.key).tier:c.tier})):undefined}:null;
-  let pending=readPending(raw.pending);
-  const parked=Object.fromEntries(Object.entries(raw.parked&&typeof raw.parked==='object'?raw.parked:{}).filter(([k])=>validPackKey(k)).map(([k,p])=>[k,readPending(p)]).filter(([,p])=>p).slice(0,80));
+  // Older saves could store the same person twice in one pack at different ages.
+  // Drop the pre-drawn rest; it is redrawn once, without repeats, when collected.
+  const uniqueRest=p=>{
+    if(!p?.rest?.length)return p;
+    const seen=new Set([String(p.cards[0]).split(':')[0]]);
+    for(const card of p.rest){
+      const id=String(card.key).split(':')[0];
+      if(seen.has(id))return {...p,rest:undefined};
+      seen.add(id);
+    }
+    return p;
+  };
+  let pending=uniqueRest(readPending(raw.pending));
+  const parked=Object.fromEntries(Object.entries(raw.parked&&typeof raw.parked==='object'?raw.parked:{}).filter(([k])=>validPackKey(k)).map(([k,p])=>[k,uniqueRest(readPending(p))]).filter(([,p])=>p).slice(0,80));
   if(pending){
     const person=availableWish(applyWish(loadPerson(pending.cards[0]),pending.wishId),new Set(wishHistory));
     pending.wishId=person.wishId;
@@ -4967,24 +4985,24 @@ function wikiChance(key){
   if(base==='base')return .06;
   return .08;
 }
-function drawFiltered(key,kind,weights,lv,keepUR){
+function drawFiltered(key,kind,weights,lv,keepUR,excludeIds=null){
   const f=kind.filter,owned=ownedHistoricalStages(save.keys),fits=p=>!f.test||f.test(p);
   const geo={...f,profiles:null,places:null};
   for(let tier=rollCardTier(weights);tier>=1;tier--){
     if(tier===4){
       const person=drawHistoricalUR(owned,{
         accepts:p=>(!f.countries||f.countries.includes(p.historical.country))&&filterAccepts(geo,p)&&fits(p),
-        allowOutside:keepUR,ageRange:f.age
+        allowOutside:keepUR,ageRange:f.age,excludeIds
       });
       if(person)return person;
     }else{
-      const person=drawFilteredReal(tier,f,owned,fits);
+      const person=drawFilteredReal(tier,f,owned,fits,Math.random,excludeIds);
       if(person)return person;
     }
     if(!kind.weights.slice(0,tier).some(Boolean))break; // no lower tier is allowed in this pack
   }
   // A strict country or theme with no recorded card still gets a real person.
-  return drawFromPack('base:1',save.drama,lv).person;
+  return drawFromPack('base:1',save.drama,lv,excludeIds).person;
 }
 // a new player who still has no R after the second pack quietly gets +20% R per pack, until the first R or better;
 // the same for SR, +2% per pack, until the first SR or better
@@ -4998,16 +5016,16 @@ function pityWeights(w){
   return out;
 }
 // A UR roll can only resolve to a registered historical figure.
-function drawHistoricalUR(owned,{groups=null,accepts=()=>true,allowOutside=false,ageRange=null,rng=Math.random}={}){
+function drawHistoricalUR(owned,{groups=null,accepts=()=>true,allowOutside=false,ageRange=null,rng=Math.random,excludeIds=null}={}){
   const pool=HISTORICAL_TIERS[4],offset=Math.floor(rng()*pool.length);
   let fallback=null;
   for(let n=0;n<pool.length;n++){
     const {identity,start,span}=pool[(offset+n)%pool.length][1];
     const inGroup=!groups||groups.includes(birthGroup(identity));
-    if(retiredHistoricalIds.has(identity.id)||!inGroup&&!allowOutside)continue;
+    if(retiredHistoricalIds.has(identity.id)||excludeIds?.has(identity.id)||!inGroup&&!allowOutside)continue;
     const min=ageRange?Math.max(start,ageRange[0]):start;
     const max=ageRange?Math.min(start+span-1,ageRange[1]):start+span-1;
-    if(allowOutside&&!fallback){
+    if(allowOutside&&!fallback&&!excludeIds?.has(identity.id)){
       const candidate=snapshot(identity,start+Math.floor(rng()*span));
       if(candidate.tier===4&&!owned.has(personKey(candidate)))fallback=candidate;
     }
@@ -5043,17 +5061,17 @@ function pityAfterPack(people){
     if(save.draws>=2)p.boost=Math.min(cap,(p.boost??0)+step);
   }
 }
-function drawFromPack(key,state=save.drama,lv=save.level.lv){
+function drawFromPack(key,state=save.drama,lv=save.level.lv,excludeIds=null){
   const kind=packKind(key);
   if(kind.famous)return {person:drawFamousPack(kind),queue:state.queue.slice()};
   const baseWeights=pityWeights(kind.weights),weights=urPityWeights(baseWeights,lv);
   const keepUR=weights!==baseWeights;
-  if(kind.filter)return {person:availableWish(drawFiltered(key,kind,weights,lv,keepUR),new Set(save.wishHistory)),queue:state.queue.slice()};
+  if(kind.filter)return {person:availableWish(drawFiltered(key,kind,weights,lv,keepUR,excludeIds),new Set(save.wishHistory)),queue:state.queue.slice()};
   const recentNames=new Set(save.keys.slice(-99).map(item=>identityOf(Number(item.split(':')[0])).name));
   if(!save.draws&&!save.keys.length&&String(key).split(':')[0]==='base'){ // the opening card is always an R
-    for(let i=0;i<12;i++){const first=drawDramaticPack(state,save.wishHistory,[0,1,0,0,0],recentNames,new Set(),kind.groups);if(first?.person.tier===1)return first;}
+    for(let i=0;i<12;i++){const first=drawDramaticPack(state,save.wishHistory,[0,1,0,0,0],recentNames,new Set(),kind.groups,false,0,0,excludeIds);if(first?.person.tier===1)return first;}
   }
-  return drawDramaticPack(state,save.wishHistory,weights,recentNames,ownedHistoricalStages(save.keys),kind.groups,keepUR,cbdbChance(key),wikiChance(key));
+  return drawDramaticPack(state,save.wishHistory,weights,recentNames,ownedHistoricalStages(save.keys),kind.groups,keepUR,cbdbChance(key),wikiChance(key),excludeIds);
 }
 // Bookkeeping for one collected card; finishPack replays exactly what createPending simulated.
 function collectCard(who,queue){
@@ -5069,14 +5087,15 @@ function collectCard(who,queue){
 function drawPackRest(first,queue,packKey){
   const total=packCards(packKey);if(total<=1)return [];
   const keep={keys:save.keys,wishHistory:save.wishHistory.slice(),cardWishes:{...save.cardWishes},drama:JSON.parse(JSON.stringify(save.drama)),urPity:save.urPity};
-  const rest=[],progress=packPityProgress();
+  const rest=[],progress=packPityProgress(),used=new Set([first.id]);
   save.keys=keep.keys.slice();
   try{
     collectCard(first,queue);
     advancePackPity(progress,first.tier);
     for(let n=1;n<total;n++){
-      const next=drawFromPack(packKey,save.drama,progress.lv);
+      const next=drawFromPack(packKey,save.drama,progress.lv,used);
       const who=availableWish(next.person,new Set(save.wishHistory));
+      used.add(who.id);
       collectCard(who,next.queue);
       advancePackPity(progress,who.tier);
       rest.push({key:personKey(who),wishId:who.wishId,queue:next.queue,tier:who.tier});
@@ -5420,7 +5439,10 @@ function collectPendingPack(batch=false){
   save.draws++;trophyDay();
   collect(person,save.pending?.queue??save.drama.queue);
   if(rest)for(const card of rest){const who=applyWish(loadPerson(card.key),card.wishId);collect(who,card.queue);revealQueue.push(who);}
-  else for(let n=1;n<total;n++){const next=drawFromPack(packKey,save.drama,pityProgress.lv);const who=availableWish(next.person,new Set(save.wishHistory));collect(who,next.queue);revealQueue.push(who);}
+  else{
+    const used=new Set([person.id]);
+    for(let n=1;n<total;n++){const next=drawFromPack(packKey,save.drama,pityProgress.lv,used);const who=availableWish(next.person,new Set(save.wishHistory));used.add(who.id);collect(who,next.queue);revealQueue.push(who);}
+  }
   revealTotal=total;
   if(save.packs[packKey]){save.packs[packKey]--;if(!save.packs[packKey]){delete save.packs[packKey];save.currentPack=ownedPacks()[0]??'base:1';}}
   save.pending=null;
