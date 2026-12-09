@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { createStaticServer } from './serve.mjs';
 import { projectRoot } from './project.mjs';
+import { decodeSave, encodeSave } from '../src/game/save-codec.js';
 
 const candidates = [
   process.env.CHROME_PATH,
@@ -111,6 +112,34 @@ for (const target of roots) {
 
     const nativeBridge = await page.evaluate(() => Boolean(window.__100bNative));
     if (nativeBridge) throw Error('native bridge should stay idle on the web');
+
+    // The compact save must load, and a legacy save must migrate on the next write.
+    const packedKeys = ['12345:100', '67890:240', '424242:1463'];
+    const packedSave = encodeSave({ keys: packedKeys, draws: 3 });
+    await page.evaluate(text => {
+      localStorage.setItem('human-archive-pixel-2', text);
+      localStorage.removeItem('human-archive-pixel-2-backup');
+      localStorage.removeItem('human-archive-pixel-2-damaged');
+    }, packedSave);
+    await page.reload({ waitUntil: 'networkidle0', timeout: 60_000 });
+    await page.waitForFunction(() => document.body.dataset.screen === 'home', { timeout: 30_000 });
+    const archiveVisible = await page.$eval('#archiveButton', node => !node.hidden);
+    if (!archiveVisible) throw Error('the compact save was not loaded');
+
+    const legacyKeys = ['12345:100', '67890:240'];
+    await page.evaluate(text => {
+      localStorage.setItem('human-archive-pixel-2', text);
+      localStorage.removeItem('human-archive-pixel-2-backup');
+    }, JSON.stringify({ keys: legacyKeys, draws: 3 }));
+    await page.reload({ waitUntil: 'networkidle0', timeout: 60_000 });
+    await page.waitForFunction(() => document.body.dataset.screen === 'home', { timeout: 30_000 });
+    await page.evaluate(() => document.querySelector('#soundButton').click());
+    await page.waitForFunction(
+      () => localStorage.getItem('human-archive-pixel-2')?.startsWith('100B1S2.'),
+      { timeout: 5_000 },
+    );
+    const migrated = decodeSave(await page.evaluate(() => localStorage.getItem('human-archive-pixel-2')));
+    if (migrated.keys.join(',') !== legacyKeys.join(',')) throw Error('legacy save migration lost keys');
 
     // The Android back gesture must close the language sheet instead of leaving it open.
     await page.click('#langButton');

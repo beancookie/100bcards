@@ -87,7 +87,7 @@ App icons and splash screens are committed in `assets/` and the native projects;
 
 Native behaviour:
 
-- Saves keep using `localStorage` and are mirrored to `local-storage.json` in the app data directory, then restored on launch so a WebView storage sweep cannot destroy progress. Cross-device migration still uses the `100B1` save code.
+- Saves keep using `localStorage` and are mirrored to `local-storage.json` in the app data directory, then restored on launch so a WebView storage sweep cannot destroy progress. Local saves use a compact custom encoding (`100B1S2.<checksum>.<payload>`) that packs collected `id:age` keys to roughly a fifth of the former JSON size; legacy JSON saves migrate automatically on the first save, but older clients cannot read the new format. Cross-device migration still uses the standard `100B1` save code.
 - Sharing card images and exporting save files use the system share sheet; copying save codes uses the native clipboard.
 - The Android back button closes dialogs and the level-up window first, returns to the home screen, then exits.
 - Opening a pack triggers a haptic tap.

@@ -10,6 +10,10 @@
   } catch (error) {
     console.warn('Native bridge could not start', error);
   }
+  // Ask the browser to keep localStorage when storage pressure rises.
+  try {
+    await navigator.storage?.persist?.();
+  } catch {}
   try {
     const { initCatalog } = await import('./data/catalog.js');
     await initCatalog();
