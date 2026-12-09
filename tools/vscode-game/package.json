@@ -2,7 +2,7 @@
   "name": "100bcards-game",
   "displayName": "100B Cards — 人类群星闪耀时",
   "description": "Play 人类群星闪耀时 (Starry Hours of Humanity) inside VS Code: open card packs, discover people from world history, and keep your save in extension storage.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "beancookie",
   "private": true,
   "license": "UNLICENSED",

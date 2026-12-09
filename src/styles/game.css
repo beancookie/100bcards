@@ -229,6 +229,10 @@ h1 .number{background:linear-gradient(100deg,#b98e4c 0%,#f6e6bd 38%,#dcbd84 62%,
 .binder-portrait-meta{top:13px;left:14px;right:13px;bottom:auto}
 .binder-portrait-meta .serial{font-size:clamp(6.5px,calc(4.1 * var(--archive-cqi,1cqi)),8.5px);letter-spacing:.06em}
 .binder-portrait-meta .card-grade{font-size:clamp(8px,calc(5.2 * var(--archive-cqi,1cqi)),10px)}
+.binder-source-tags{position:absolute;top:6px;left:6px;z-index:3;display:inline-flex;align-items:center;gap:3px;pointer-events:none}
+.binder-source{font-size:clamp(7px,calc(3.6 * var(--archive-cqi,1cqi)),9px);font-weight:800;letter-spacing:.04em;line-height:1;padding:.42em .56em;border-radius:99px;white-space:nowrap;color:#fff;background:#2c2438cc;box-shadow:inset 0 1px 0 #ffffff40,0 1px 2px #00000066}
+.binder-source.cbdb{background:#8a5a1ecc}
+.binder-source.wiki{background:#3f5f86cc}
 .binder-meta{display:block;padding:9px 40px 10px 10px}
 .binder-meta strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .binder-meta strong{font-size:14px;font-weight:750}.binder-meta small{display:block;margin-top:3px;font-size:10.5px;color:#221b25a6;overflow-wrap:anywhere}

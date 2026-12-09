@@ -5650,9 +5650,14 @@ function renderBinder(){
   domI18n.html(list,people.map((p,i)=>{
     const key=personKey(p),active=favored.has(key);
     const label=active?'取消收藏':'收藏档案';
+    // Source badges mirror the archive dialog: CBDB and Wikipedia stay separate.
+    const sourceTags=p.historical?[
+      p.historical.cbdbProfile?'<span class="binder-source cbdb" title="CBDB 人物档案">CBDB</span>':'',
+      p.historical.wikiProfile?'<span class="binder-source wiki" title="维基百科">维基</span>':'',
+    ].filter(Boolean).join(''):'';
     return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}" style="--i:${Math.min(i,12)}">
       <button type="button" class="binder-open" data-person="${key}">
-        <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
+        <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas>${sourceTags?`<span class="binder-source-tags">${sourceTags}</span>`:''}</span>
         <span class="binder-meta"><strong>${safe(nameOf(p))}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
       </button>
       <div class="portrait-meta binder-portrait-meta">${serial(p)}${cardGrade(p,key)}</div>
